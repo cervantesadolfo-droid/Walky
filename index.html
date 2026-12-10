@@ -127,6 +127,12 @@ form[data-pk=pee] .poop,form[data-pk=poop] .pee{display:none}
 .walkstats span{font-size:12px;color:var(--mute);font-weight:800}
 .gps{font-size:12.5px;font-weight:800;display:inline-flex;align-items:center;gap:6px}
 .gps i{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.awake{display:block;margin-top:8px;padding:4px 10px;border:0;border-radius:99px;font:inherit;font-size:12.5px;font-weight:800;touch-action:manipulation}
+.awake.on{background:#e4f6ee;color:var(--good)}.awake.off{background:var(--badbg);color:var(--bad)}
+.outdoor .awake.on{background:#12301f;color:#6be3a3}.outdoor .awake.off{background:#3a1414;color:#ff9a8a}
+.gapnote{margin-top:10px;padding:8px 10px;border-radius:12px;background:#fff6d9;color:#6b5200;font-size:13px;font-weight:700}
+.outdoor .gapnote{background:#2e2608;color:#ffd96b}
+.awakevid{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;pointer-events:none}
 .gps.good i{background:var(--good)}.gps.fair i{background:var(--warn)}.gps.poor i{background:var(--bad)}
 .potgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .potbtn{padding:16px 6px;border-radius:18px;background:var(--card);box-shadow:var(--shadow);font-weight:800;font-size:15px}
@@ -518,7 +524,7 @@ function describe(e){
     if(e.foodType==='mixed')d.push(r2(e.dryOz)+' oz dry + '+r2(e.wetOz)+' oz wet');
     if(e.brand)d.push(esc(e.brand));if(e.ate&&e.ate!=='all')d.push(label(ATE,e.ate)[1]);}
   else if(e.type==='treat'){t=e.count+' treat'+(e.count==1?'':'s');if(e.brand)d.push(esc(e.brand));if(e.kcal)d.push(Math.round(e.count*e.kcal)+' kcal');}
-  else if(e.type==='walk'){t='Walk · '+r2(e.miles)+' mi · '+Math.round(e.mins)+' min';d.push(e.gps?'GPS tracked':'entered by hand');var pp=S.entries.filter(function(x){return x.walkId&&x.walkId===e.walkId&&x.pet===e.pet&&x.type==='potty';});if(pp.length)d.push(pp.filter(function(x){return x.kind==='poop';}).length+' 💩 · '+pp.filter(function(x){return x.kind==='pee';}).length+' 💧 on the walk');}
+  else if(e.type==='walk'){t='Walk · '+r2(e.miles)+' mi · '+Math.round(e.mins)+' min';d.push(e.gps?'GPS tracked':'entered by hand');if(e.gapMins)d.push('screen off '+e.gapMins+' min (straight line)');var pp=S.entries.filter(function(x){return x.walkId&&x.walkId===e.walkId&&x.pet===e.pet&&x.type==='potty';});if(pp.length)d.push(pp.filter(function(x){return x.kind==='poop';}).length+' 💩 · '+pp.filter(function(x){return x.kind==='pee';}).length+' 💧 on the walk');}
   else if(e.type==='potty'&&e.kind==='poop'){t='Poop'+(e.score?' · score '+e.score:'');if(e.score)d.push(POOP_SCORE[e.score-1][1]);if(e.color)d.push(label(POOP_COLOR,e.color)[1]);(e.extras||[]).forEach(function(x){d.push(label(POOP_EXTRA,x)[1]);});}
   else if(e.type==='potty'){t='Pee';if(e.color)d.push(label(PEE_COLOR,e.color)[1]);if(e.amt&&e.amt!=='normal')d.push(label(PEE_AMT,e.amt)[1]);if(e.strain)d.push('Straining');}
   else if(e.type==='water'){t='Water bowl'+(e.oz?' · '+e.oz+' oz':' refilled');}
@@ -661,7 +667,7 @@ function logSheet(type,e,extra){
     if(isNew&&!extra){ui.tab='walk';ui.scrollTop=true;render();return;}
     h='<h3>🦮 Walk'+who+'</h3><form><div class="two"><div class="fld"><label>Miles</label>'+stepper('miles',e.miles!=null?r2(e.miles):'',0.25,'mi')+'</div><div class="fld"><label>Minutes</label>'+stepper('mins',e.mins!=null?Math.round(e.mins):'',5)+'</div></div>'+
       '<p class="small muted">Got the distance from your Apple Watch or the Fitness app? Type it in here.</p>'+timeFld(ts)+noteFld(e.note)+actions(e)+'</form>';
-    openSheet(h,function(f){return{type:'walk',miles:num(val(f,'miles')),mins:num(val(f,'mins')),gps:!!e.gps,walkId:e.walkId||uid(),ts:fromInput(val(f,'ts')),note:val(f,'note').trim()};});
+    openSheet(h,function(f){return{type:'walk',miles:num(val(f,'miles')),mins:num(val(f,'mins')),gps:!!e.gps,gapMins:e.gapMins,walkId:e.walkId||uid(),ts:fromInput(val(f,'ts')),note:val(f,'note').trim()};});
   }
   else if(type==='note'){
     h='<h3>📝 Note'+who+'</h3><form><div class="fld"><textarea name="note">'+esc(e.note||'')+'</textarea></div>'+timeFld(ts)+actions(e)+'</form>';
@@ -726,13 +732,29 @@ function startWalk(pets){
   saveW();resumeWalk();render();
 }
 function resumeWalk(){
-  if(!W)return;
+  if(!W)return;closeGap();
   if(watchId==null&&navigator.geolocation)watchId=navigator.geolocation.watchPosition(onPos,onPosErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
   if(!tick)tick=setInterval(updWalk,1000);
   keepAwake();
 }
-function stopWatching(){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;clearInterval(tick);tick=null;if(wake){try{wake.release();}catch(e){}wake=null;}}
-function keepAwake(){if(W&&!W.paused&&navigator.wakeLock&&document.visibilityState==='visible'&&!wake){navigator.wakeLock.request('screen').then(function(l){wake=l;l.addEventListener&&l.addEventListener('release',function(){wake=null;});}).catch(function(){});}}
+function stopWatching(){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;clearInterval(tick);tick=null;if(wake){try{wake.release();}catch(e){}wake=null;}if(awakeVid)awakeVid.pause();}
+/* Keeping the screen on. Wake Lock is the proper way, but older iPhones and some home-screen apps ignore it,
+   so a tiny silent black video (1.7 KB, muted, looping, 1px) also plays: iPhone doesn't lock while a video is playing. */
+var AWAKE_MP4='data:video/mp4;base64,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',awakeVid=null;
+function keepAwake(){
+  if(!W||W.paused||document.visibilityState!=='visible')return;
+  if(navigator.wakeLock&&!wake){navigator.wakeLock.request('screen').then(function(l){wake=l;l.addEventListener&&l.addEventListener('release',function(){wake=null;});updWalk();}).catch(function(){});}
+  try{
+    if(!awakeVid){var v=awakeVid=document.createElement('video');v.muted=true;v.loop=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.tabIndex=-1;v.src=AWAKE_MP4;v.className='awakevid';v.addEventListener('playing',updWalk);v.addEventListener('pause',updWalk);document.body.appendChild(v);}
+    if(awakeVid.paused){var pr=awakeVid.play();if(pr&&pr.catch)pr.catch(function(){updWalk();});}
+  }catch(e){}
+}
+function awakeOn(){return !!wake||!!(awakeVid&&!awakeVid.paused);}
+function closeGap(){ // the walk was hidden (screen locked or another app): GPS stopped meanwhile
+  if(!W||!W.hidAt)return;var g=Date.now()-W.hidAt;W.hidAt=null;
+  if(g>15000){W.gapMs=(W.gapMs||0)+g;toast('Screen was off '+Math.max(1,Math.round(g/6e4))+' min. GPS stops then, so that stretch counts as a straight line.');}
+  saveW();
+}
 function onPos(pos){
   if(!W)return;var c=pos.coords;W.fix={acc:Math.round(c.accuracy),t:Date.now()};W.pos=[r2(c.latitude),r2(c.longitude)];
   if(W.paused){W.last=null;saveW();updWalk();return;}
@@ -753,12 +775,13 @@ function updWalk(){
   if(c)c.textContent=clock(elapsed());
   if(m)m.textContent=r2(W.miles).toFixed(2);
   if(pc){var mins=elapsed()/6e4;pc.textContent=W.miles>0.05?clock(mins/W.miles*6e4):'–';}
+  var aw=$('#wawake');if(aw){var on=awakeOn();aw.hidden=W.paused;aw.className='awake '+(on?'on':'off');aw.textContent=on?'🔆 Screen stays on':'⚠️ Screen may lock · tap to fix';}
   if(g){var a=W.fix&&Date.now()-W.fix.t<20000?W.fix.acc:null;g.className='gps '+(a==null?'':a<=15?'good':a<=40?'fair':'poor');g.lastChild.textContent=a==null?' Looking for GPS…':' GPS ±'+Math.round(a*3.28)+' ft';}
 }
 function finishWalk(){
   if(!W)return;var mins=elapsed()/6e4;
   var before={};W.pets.forEach(function(pid){before[pid]=summary(pid,today());});
-  W.pets.forEach(function(pid){addEntry({type:'walk',pet:pid,walkId:W.id,ts:W.start,end:Date.now(),mins:r1(mins),miles:r2(W.miles),gps:true});});
+  W.pets.forEach(function(pid){addEntry({type:'walk',pet:pid,walkId:W.id,ts:W.start,end:Date.now(),mins:r1(mins),miles:r2(W.miles),gps:true,gapMins:W.gapMs>=15000?Math.max(1,Math.round(W.gapMs/6e4)):undefined});});
   var msg='Walk saved · '+r2(W.miles)+' mi · '+Math.round(mins)+' min';
   W=null;saveW();stopWatching();ui.walkForce=null;ui.tab='today';ui.day=today();render();
   var won=null;Object.keys(before).forEach(function(pid){if(!won)won=goalReached(pid,before[pid]);});
@@ -814,6 +837,8 @@ function vWalk(p){
     var od=outdoorNow();
     var h='<div class="card walkbig"><div class="row between"><span class="gps" id="wgps"><i></i> Looking for GPS…</span><button class="modebtn" data-act="wmode" id="wmodebtn">'+(od?'☀️ Outdoor':'🏠 Normal')+'</button></div>'+
       '<div class="small muted" style="margin-top:6px">'+(W.paused?'Paused':'Walking')+' · started '+hm(W.start)+'</div>'+
+      '<button class="awake" id="wawake" data-act="wawake" hidden></button>'+
+      (W.gapMs>=15000?'<div class="gapnote">📵 Screen was off for '+Math.max(1,Math.round(W.gapMs/6e4))+' min. GPS can’t run then, so Walky drew a straight line across that stretch — the real distance may be a bit longer.</div>':'')+
       '<div class="clock" id="wclock" style="margin-top:12px">'+clock(elapsed())+'</div>'+
       '<div class="walkstats"><div><b id="wmiles">'+r2(W.miles).toFixed(2)+'</b><span>miles</span></div><div><b id="wpace">–</b><span>min / mi</span></div><div><b>'+W.pets.length+'</b><span>pet'+(W.pets.length>1?'s':'')+'</span></div></div>'+
       '<div class="row"><button class="btn alt block" data-act="wpause">'+(W.paused?'▶ Resume':'⏸ Pause')+'</button><button class="btn teal block" data-act="wfinish">✓ Finish</button></div></div>';
@@ -824,7 +849,7 @@ function vWalk(p){
       h+='<div class="card potcard"><div class="row" style="margin-bottom:8px"><span style="font-size:22px">'+esc(x.emoji)+'</span><b>'+esc(x.name)+'</b></div><div class="potgrid">'+
         '<button class="potbtn" data-act="wpoop" data-id="'+pid+'"><span class="e">💩</span>Poop<span class="n">'+np+'</span></button>'+
         '<button class="potbtn" data-act="wpee" data-id="'+pid+'"><span class="e">💧</span>Pee<span class="n">'+nw+'</span></button></div></div>';});
-    h+='<p class="small muted" style="text-align:center">Keep Walky open with the screen on — iPhone pauses GPS for web apps when the screen locks or you switch apps. '+(navigator.wakeLock?'Walky asks the screen to stay awake.':'Turn Auto-Lock off or keep tapping the screen during long walks.')+'</p>';
+    h+='<p class="small muted" style="text-align:center">Keep Walky open with the screen on — iPhone pauses GPS for web apps when the screen locks or you switch apps.</p>';
     h+='<p style="text-align:center"><button class="btn sm alt" data-act="wcancel">Discard this walk</button></p>';
     setTimeout(updWalk,0);
     return h;
@@ -1041,6 +1066,7 @@ document.addEventListener('click',function(ev){
   else if(a==='range'){ui.range=+el.dataset.n;render();}
   else if(a==='report')report();
   else if(a==='wstart'){var ps=vals($('#wform'),'wp');if(!ps.length){toast('Pick who’s walking');return;}startWalk(ps);}
+  else if(a==='wawake'){keepAwake();setTimeout(function(){if(!awakeOn())toast('iPhone won’t keep the screen on for Walky. Settings → Display & Brightness → Auto-Lock → Never during the walk.');updWalk();},600);}
   else if(a==='wpause'){if(W.paused){W.paused=false;W.runFrom=Date.now();keepAwake();}else{W.acc+=Date.now()-W.runFrom;W.paused=true;W.last=null;}saveW();render();}
   else if(a==='wfinish')finishWalk();
   else if(a==='wcancel'){if(lastTap!==a){lastTap=a;el.textContent='Tap again to discard (potty entries are kept)';return;}W=null;saveW();stopWatching();render();}
@@ -1085,9 +1111,10 @@ $('#filein').addEventListener('change',function(){
   var file=this.files[0];this.value='';if(!file)return;
   var rd=new FileReader();rd.onload=function(){try{var d=JSON.parse(rd.result);if((d.app!=='walky'&&d.app!=='pawlog')||!d.data)throw 0;var r=mergeData(d.data);render();toast('Merged: '+r.add+' new, '+r.upd+' updated');}catch(e){toast('That file isn’t a Walky backup');}};rd.readAsText(file);
 });
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){if(W){keepAwake();updWalk();}if(ui.day!==today()&&ui.tab==='today'&&!$('#scrim').classList.contains('on')){/* new day */}}});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&W&&!W.paused&&!W.hidAt){W.hidAt=Date.now();saveW();}if(document.visibilityState==='visible'){if(W){closeGap();keepAwake();render();}if(ui.day!==today()&&ui.tab==='today'&&!$('#scrim').classList.contains('on')){/* new day */}}});
 
 if(W)resumeWalk();
+document.addEventListener('pointerdown',function(){if(W&&!W.paused&&!awakeOn())keepAwake();},true);
 if(!S.ui.pet&&S.pets[0])S.ui.pet=S.pets[0].id;
 render();
 window.__pawOK=true;
