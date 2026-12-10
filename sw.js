@@ -1,7 +1,7 @@
-// Keeps Paw Log working without internet (handy on walks).
+// Keeps Walky working without internet (handy on walks).
 // Pages are fetched fresh when online and fall back to the saved copy when offline.
 // Pet data never goes through here: it stays in the phone's local storage.
-const CACHE = 'paw-log-v3';
+const CACHE = 'walky-v6';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -1,6 +1,6 @@
 {
-  "name": "Paw Log",
-  "short_name": "Paw Log",
+  "name": "Walky",
+  "short_name": "Walky",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

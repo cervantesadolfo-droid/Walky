@@ -1,4 +1,4 @@
-# Paw Log
+# Walky
 
 A free dog & cat care and health log for iPhone, made to live on the home screen like an app.
 
@@ -14,7 +14,7 @@ A free dog & cat care and health log for iPhone, made to live on the home screen
 
 **Two phones:** Settings → **Save backup**, send the file to the other phone, then **Merge a backup** there. Entries are combined without duplicates.
 
-Paw Log is a diary, not a vet. If your pet seems unwell, call your veterinarian.
+Walky is a diary, not a vet. If your pet seems unwell, call your veterinarian.
 
 ## Install on an iPhone
 

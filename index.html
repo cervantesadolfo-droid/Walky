@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Paw Log</title>
+<title>Walky</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Paw Log"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Walky"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#fff6ea"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-/* Paw Log: a dog & cat care and health log. Everything is stored on this device only. */
+/* Walky: a dog & cat care and health log (first called Paw Log; storage keys keep the old 'pawlog' name so existing data loads). Everything is stored on this device only. */
 :root{--bg:#fff6ea;--card:#ffffff;--ink:#3a2a1f;--mute:#8a7566;--line:#f0e2d0;--accent:#ff8a3d;--accent2:#2bb3a3;--soft:#fff0df;--good:#2f9e6e;--warn:#e0a100;--bad:#e2475c;--badbg:#ffe8ea;--shadow:0 2px 0 rgba(58,42,31,.06),0 6px 18px rgba(58,42,31,.07);--r:18px}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -33,6 +33,7 @@ header{position:sticky;top:0;z-index:20;background:rgba(255,246,234,.94);-webkit
 .pchip.on .av{background:rgba(255,255,255,.25)}
 .pchip.add{padding:6px 14px;color:var(--mute)}
 main{padding-top:6px}
+body.fab-on main{padding-bottom:72px} /* room to scroll the last entry clear of the floating ＋ */
 .card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:14px;margin:10px 0}
 .muted{color:var(--mute)}
 .small{font-size:13px}
@@ -72,6 +73,7 @@ main{padding-top:6px}
 .btn.block{display:flex;width:100%}
 .btn.sm{padding:7px 12px;font-size:14px;border-radius:11px}
 .alert{border-left:5px solid var(--bad);background:var(--badbg)}
+.hometip{gap:10px;align-items:center;border-left:5px solid var(--accent)}.hometip .iconbtn{flex:none}
 .alert.warn{border-color:var(--warn);background:#fff6d9}
 .alert p{margin:4px 0}
 /* bottom nav */
@@ -87,6 +89,7 @@ nav.tabs button.live .e{animation:bob 1s infinite alternate}
 .scrim.on{opacity:1;pointer-events:auto}
 .sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:6px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(30px);transition:transform .25s;-webkit-overflow-scrolling:touch}
 .scrim.on .sheet{transform:none}
+html.locked,html.locked body{overflow:hidden}
 .grab{width:44px;height:5px;border-radius:5px;background:#e3d2bf;margin:4px auto 10px}
 .sheet h3{font-size:22px;margin-bottom:6px}
 .fld{margin:12px 0}
@@ -94,6 +97,8 @@ nav.tabs button.live .e{animation:bob 1s infinite alternate}
 .fld .hint{font-size:12.5px;color:var(--mute);margin-top:4px}
 input[type=text],input[type=number],input[type=date],input[type=datetime-local],select,textarea{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:16px}
 textarea{min-height:70px}
+input[type=date],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:47px;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chip{position:relative}
@@ -138,6 +143,9 @@ form[data-pk=pee] .poop,form[data-pk=poop] .pee{display:none}
 .kv b{text-align:right}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:10px 12px 10px 16px;border-radius:14px;font-weight:700;display:flex;gap:12px;align-items:center;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:92vw}
 .toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+/* On the walk screen the potty buttons sit where toasts normally appear, so toasts drop in from the top instead */
+.toast.top{top:calc(10px + env(safe-area-inset-top));bottom:auto;transform:translate(-50%,-20px)}
+.toast.top.on{transform:translate(-50%,0)}
 .toast button{color:#ffc79e;font-weight:800;white-space:nowrap}
 .toast button{flex:none}
 .empty{text-align:center;padding:26px 10px}
@@ -244,13 +252,13 @@ body{transition:background-color 300ms ease,color 300ms ease}
 </style>
 <script>
 // Startup guard: shows any error on screen instead of a frozen "Loading".
-window.addEventListener('error',function(e){var b=document.getElementById('boot');if(b&&!window.__pawOK){b.innerHTML='<b>Something went wrong starting Paw Log.</b><br><small>'+(e.message||'')+' (line '+(e.lineno||'?')+')</small>';}});
+window.addEventListener('error',function(e){var b=document.getElementById('boot');if(b&&!window.__pawOK){b.innerHTML='<b>Something went wrong starting Walky.</b><br><small>'+(e.message||'')+' (line '+(e.lineno||'?')+')</small>';}});
 setTimeout(function(){if(!window.__pawOK){var b=document.getElementById('boot');if(b)b.innerHTML+='<br><small>Still loading… try closing and reopening the app.</small>';}},8000);
 </script>
 </head>
 <body>
 <header><div class="wrap">
-  <div class="brand"><span style="font-size:28px">🐾</span><h1>Paw Log</h1><span class="tag" id="tag"></span></div>
+  <div class="brand"><span style="font-size:28px">🐾</span><h1>Walky</h1><span class="tag" id="tag"></span></div>
   <div class="pets" id="pets"></div>
 </div></header>
 <div class="wrap" id="hero"></div>
@@ -375,11 +383,11 @@ function render(){
   renderPets();
   $$('#tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===ui.tab);b.classList.toggle('live',b.dataset.tab==='walk'&&!!W);});
   var p=pet();
-  if(!p&&ui.tab!=='settings'){main.innerHTML=welcome();$('#fab').hidden=true;return;}
+  if(!p&&ui.tab!=='settings'){main.innerHTML=welcome();$('#fab').hidden=true;document.body.classList.remove('fab-on');return;}
   var f={today:vToday,walk:vWalk,health:vHealth,trends:vTrends,settings:vSettings}[ui.tab]||vToday;
   main.innerHTML=f(p);
   animateRings();applyOutdoor();
-  $('#fab').hidden=!(ui.tab==='today'||ui.tab==='health');
+  $('#fab').hidden=ui.tab!=='today';document.body.classList.toggle('fab-on',ui.tab==='today'); // Health has its own Add buttons where the ＋ would sit
   window.scrollTo&&ui.scrollTop&&(ui.scrollTop=false,window.scrollTo(0,0));
 }
 function renderPets(){
@@ -400,8 +408,10 @@ function renderPets(){
 var heroFor=null;
 function reduced(){return window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function age(b){if(!b)return '';var p=b.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]),m=(new Date().getFullYear()-d.getFullYear())*12+new Date().getMonth()-d.getMonth();if(new Date().getDate()<d.getDate())m--;return m<0?'':m<24?m+' mo':Math.floor(m/12)+' yrs';}
+// iPhone keeps Safari's data and the home-screen app's data apart, so entries logged in a Safari tab don't follow into the app.
+function homeTip(){if(navigator.standalone!==false||S.look.hideHomeTip)return '';return '<div class="card hometip row between"><span class="small">📲 <b>Add Walky to your Home Screen first.</b> Safari and the home-screen app keep separate logs. Share → Add to Home Screen.</span><button class="iconbtn" data-act="homeTipX" aria-label="Hide this tip">✕</button></div>';}
 function welcome(){
-  return '<div class="card empty"><div class="e">🐶🐱</div><h2>Welcome to Paw Log</h2><p class="muted">Track meals, treats, walks, potty breaks and health for your dogs and cats. Everything stays on this phone.</p><button class="btn" data-act="petEdit">Add your first pet</button></div>';
+  return homeTip()+'<div class="card empty"><div class="e">🐶🐱</div><h2>Welcome to Walky</h2><p class="muted">Track meals, treats, walks, potty breaks and health for your dogs and cats. Everything stays on this phone.</p><button class="btn" data-act="petEdit">Add your first pet</button></div>';
 }
 
 /* Today */
@@ -411,7 +421,7 @@ function vToday(p){
   var trPct=p.treatMax?Math.min(100,s.treats/p.treatMax*100):0;
   var wkPct=p.walkGoal?Math.min(100,s.miles/p.walkGoal*100):0;
   var avg=s.scores.length?r1(s.scores.reduce(function(a,b){return a+b;},0)/s.scores.length):null;
-  var h='<div class="daynav"><button class="iconbtn" data-act="day" data-d="-1">‹</button><b>'+dayLabel(day)+'</b><button class="iconbtn" data-act="day" data-d="1"'+(day>=today()?' disabled':'')+'>›</button></div>';
+  var h=homeTip()+'<div class="daynav"><button class="iconbtn" data-act="day" data-d="-1">‹</button><b>'+dayLabel(day)+'</b><button class="iconbtn" data-act="day" data-d="1"'+(day>=today()?' disabled':'')+'>›</button></div>';
   h+=dueAlerts(p,day);
   if(s.flags.length)h+='<div class="card alert"><b>Keep an eye on '+esc(p.name)+'</b><p class="small">'+uniq(s.flags).map(esc).join(' · ')+'</p><p class="small muted">If it keeps happening or '+esc(p.name)+' seems unwell, call your vet.</p></div>';
   if(S.look.summary==='rings')h+=ringSummary(p,s,avg);
@@ -547,9 +557,12 @@ var sheetSave=null;
 function openSheet(html,onSave,ds){
   var sh=$('#sheet');sh.innerHTML='<div class="grab"></div>'+html;
   var f=$('form',sh);if(f&&ds)Object.keys(ds).forEach(function(k){f.dataset[k]=ds[k];});
-  sheetSave=onSave;$('#scrim').classList.add('on');sh.scrollTop=0;
+  noAutofill(sh);sheetSave=onSave;$('#scrim').classList.add('on');document.documentElement.classList.add('locked');sh.scrollTop=0;
 }
-function closeSheet(){$('#scrim').classList.remove('on');sheetSave=null;}
+// Safari offers 'AutoFill Contact' on forms that look like a contact card and ignores autocomplete=off.
+// It skips fields it takes for search boxes, so each text field gets a 'search' id.
+function noAutofill(root){$$('input[type=text],input[type=date],textarea',root).forEach(function(i,n){i.setAttribute('autocomplete','off');i.setAttribute('autocorrect','off');if(!i.id)i.id='search-f'+n;});}
+function closeSheet(){var a=document.activeElement;if(a&&a.blur)a.blur();$('#scrim').classList.remove('on');document.documentElement.classList.remove('locked');sheetSave=null;} // blur first so iOS drops the keyboard
 function chips(name,list,val,multi,dot){
   return '<div class="chips">'+list.map(function(o){var k=o[0],on=multi?(val||[]).indexOf(k)>=0:k===val;
     return '<label class="chip"><input type="'+(multi?'checkbox':'radio')+'" name="'+name+'" value="'+esc(k)+'"'+(on?' checked':'')+'><span>'+(dot&&o[dot]?'<i class="dot" style="background:'+o[dot]+'"></i>':'')+esc(o[1])+'</span></label>';}).join('')+'</div>';
@@ -610,7 +623,7 @@ function logSheet(type,e,extra){
       '<div class="fld pee"><span class="lab">Color</span>'+chips('pcolor',PEE_COLOR,e.kind==='pee'?e.color||'yellow':'yellow',false,2)+'</div>'+
       '<div class="fld pee"><span class="lab">Amount</span>'+chips('amt',PEE_AMT,e.amt||'normal')+'</div>'+
       '<div class="fld pee"><label class="chip"><input type="checkbox" name="strain"'+(e.strain?' checked':'')+'><span>Straining / little or nothing came out</span></label><div class="hint">'+(p.kind==='cat'?'A cat straining with no pee can be an emergency — call your vet right away.':'Straining to pee is worth a call to your vet.')+'</div></div>'+
-      '<div class="fld"><span class="lab">Where</span>'+chips('where',[['walk','On a walk'],['yard','Yard'],['litter','Litter box'],['inside','Accident indoors']],where)+'</div>'+
+      '<div class="fld"><span class="lab">Where</span>'+chips('where',[['walk','On a walk'],['yard','Yard'],['litter','Litter box'],['inside','Accident indoors']].filter(function(o){return o[0]===where||(p.kind==='cat'?o[0]!=='yard':o[0]!=='litter');}),where)+'</div>'+
       timeFld(ts)+noteFld(e.note)+actions(e)+'</form>';
     openSheet(h,function(f){var k=val(f,'kind');var o={type:'potty',kind:k,where:val(f,'where'),ts:fromInput(val(f,'ts')),note:val(f,'note').trim()};
       if(k==='poop'){o.score=+val(f,'score')||null;o.color=val(f,'color');o.extras=vals(f,'extras');}else{o.color=val(f,'pcolor');o.amt=val(f,'amt');o.strain=!!f.elements.strain.checked;}
@@ -624,14 +637,14 @@ function logSheet(type,e,extra){
   else if(type==='med'){
     var meds=p.meds||[];
     h='<h3>💊 Medicine'+who+'</h3><form>'+(meds.length?'<div class="fld"><span class="lab">Which one</span>'+chips('medId',meds.map(function(m){return[m.id,m.name];}).concat([['_other','Something else']]),e.medId||meds[0].id)+'</div>':'<p class="small muted">Tip: add regular meds and flea, tick and heartworm doses on the Health tab to get reminders.</p><input type="hidden" name="medId" value="_other">')+
-      '<div class="fld"><label>Name (if something else)</label><input type="text" name="name" value="'+esc(e.medId?'':e.name||'')+'"></div>'+
+      '<div class="fld"><label>Name (if something else)</label><input type="text" name="nm" autocomplete="off" autocapitalize="words" value="'+esc(e.medId?'':e.name||'')+'"></div>'+
       '<div class="fld"><label>Dose <span class="muted small">(optional)</span></label><input type="text" name="dose" value="'+esc(e.dose||'')+'"></div>'+timeFld(ts)+noteFld(e.note)+actions(e)+'</form>';
-    openSheet(h,function(f){var id=val(f,'medId'),m=find(meds,'id',id);return{type:'med',medId:m?m.id:'',name:m?m.name:(val(f,'name').trim()||'Medicine'),dose:val(f,'dose').trim()||(m&&m.dose)||'',ts:fromInput(val(f,'ts')),note:val(f,'note').trim()};});
+    openSheet(h,function(f){var id=val(f,'medId'),m=find(meds,'id',id);return{type:'med',medId:m?m.id:'',name:m?m.name:(val(f,'nm').trim()||'Medicine'),dose:val(f,'dose').trim()||(m&&m.dose)||'',ts:fromInput(val(f,'ts')),note:val(f,'note').trim()};});
   }
   else if(type==='symptom'){
     h='<h3>🤒 Symptom'+who+'</h3><form><div class="fld"><span class="lab">What did you notice?</span>'+chips('kind',SYMPTOMS.map(function(x){return[x[0],x[1]+' '+x[2]];}),e.kind||'vomit')+'</div>'+
       '<div class="fld"><span class="lab">How bad</span>'+chips('sev',[['mild','Mild'],['moderate','Moderate'],['severe','Severe']],e.sev||'mild')+'</div>'+timeFld(ts)+noteFld(e.note)+
-      '<p class="small muted">Paw Log keeps a record to share with your vet. It can’t tell you what’s wrong. For anything severe, call your vet.</p>'+actions(e)+'</form>';
+      '<p class="small muted">Walky keeps a record to share with your vet. It can’t tell you what’s wrong. For anything severe, call your vet.</p>'+actions(e)+'</form>';
     openSheet(h,function(f){return{type:'symptom',kind:val(f,'kind'),sev:val(f,'sev'),ts:fromInput(val(f,'ts')),note:val(f,'note').trim()};});
   }
   else if(type==='weight'){
@@ -689,11 +702,11 @@ function fabSheet(){
 function custSheet(id){
   var a=id?find(S.custom,'id',id):null,isNew=!a;a=a||{emoji:'🪥',mins:false};
   var h='<h3>'+(isNew?'New activity':'Edit '+esc(a.name))+'</h3><form>'+
-    '<div class="fld"><label>Name</label><input type="text" name="name" list="dl-cust" value="'+esc(a.name||'')+'" placeholder="Brushed teeth, grooming, play time…" required><datalist id="dl-cust">'+['Brushed teeth','Grooming','Bath','Nail trim','Play time','Training','Daycare','Car ride'].map(function(x){return '<option value="'+x+'">';}).join('')+'</datalist></div>'+
+    '<div class="fld"><label>Name</label><input type="text" name="nm" autocomplete="off" autocapitalize="words" list="dl-cust" value="'+esc(a.name||'')+'" placeholder="Brushed teeth, grooming, play time…" required><datalist id="dl-cust">'+['Brushed teeth','Grooming','Bath','Nail trim','Play time','Training','Daycare','Car ride'].map(function(x){return '<option value="'+x+'">';}).join('')+'</datalist></div>'+
     '<div class="fld"><span class="lab">Icon</span><div class="emopick chips">'+CUSTOM_EMOJI.map(function(x){return '<label class="chip"><input type="radio" name="emoji" value="'+x+'"'+(x===a.emoji?' checked':'')+'><span>'+x+'</span></label>';}).join('')+'</div></div>'+
     '<div class="fld"><label class="chip"><input type="checkbox" name="mins"'+(a.mins?' checked':'')+'><span>Track how many minutes</span></label></div>'+
     '<div class="actions">'+(isNew?'<button type="button" class="btn alt" data-act="close">Cancel</button>':'<button type="button" class="btn red" data-act="custDel" data-id="'+a.id+'">Remove</button>')+'<button class="btn">Save</button></div></form>';
-  openSheet(h,function(f){var n=val(f,'name').trim();if(!n)return null;
+  openSheet(h,function(f){var n=val(f,'nm').trim();if(!n)return null;
     if(isNew){a={id:uid()};S.custom.push(a);}a.name=n;a.emoji=val(f,'emoji')||'⭐';a.mins=!!f.elements.mins.checked;a.mod=Date.now();save();
     if(isNew){setTimeout(function(){logSheet('custom',null,{act:a.id});},0);}return false;});
 }
@@ -744,7 +757,6 @@ function updWalk(){
 }
 function finishWalk(){
   if(!W)return;var mins=elapsed()/6e4;
-  W.pets.forEach(function(pid){addEntry({type:'walk',pet:pid,walkId:W.id,ts:W.start,end:Date.now(),mins:r1(mins),miles:r2(W.miles),gps:true});});
   var before={};W.pets.forEach(function(pid){before[pid]=summary(pid,today());});
   W.pets.forEach(function(pid){addEntry({type:'walk',pet:pid,walkId:W.id,ts:W.start,end:Date.now(),mins:r1(mins),miles:r2(W.miles),gps:true});});
   var msg='Walk saved · '+r2(W.miles)+' mi · '+Math.round(mins)+' min';
@@ -778,6 +790,8 @@ function outdoorNow(){
 function applyOutdoor(){
   var on=ui.tab==='walk'&&!!W&&outdoorNow();
   document.body.classList.toggle('outdoor',on);
+  document.documentElement.style.background=on?'#0d0f13':''; // Safari paints the area behind the status bar and toolbar from the page and theme-color
+  var tc=$('meta[name=theme-color]');if(tc)tc.setAttribute('content',on?'#0d0f13':'#fff6ea');
   var b=$('#wmodebtn');if(b)b.textContent=on?'☀️ Outdoor':'🏠 Normal';
 }
 /* Big moments only: a goal reached gets the paw trail */
@@ -810,7 +824,7 @@ function vWalk(p){
       h+='<div class="card potcard"><div class="row" style="margin-bottom:8px"><span style="font-size:22px">'+esc(x.emoji)+'</span><b>'+esc(x.name)+'</b></div><div class="potgrid">'+
         '<button class="potbtn" data-act="wpoop" data-id="'+pid+'"><span class="e">💩</span>Poop<span class="n">'+np+'</span></button>'+
         '<button class="potbtn" data-act="wpee" data-id="'+pid+'"><span class="e">💧</span>Pee<span class="n">'+nw+'</span></button></div></div>';});
-    h+='<p class="small muted" style="text-align:center">Keep Paw Log open with the screen on — iPhone pauses GPS for web apps when the screen locks or you switch apps. '+(navigator.wakeLock?'Paw Log asks the screen to stay awake.':'Turn Auto-Lock off or keep tapping the screen during long walks.')+'</p>';
+    h+='<p class="small muted" style="text-align:center">Keep Walky open with the screen on — iPhone pauses GPS for web apps when the screen locks or you switch apps. '+(navigator.wakeLock?'Walky asks the screen to stay awake.':'Turn Auto-Lock off or keep tapping the screen during long walks.')+'</p>';
     h+='<p style="text-align:center"><button class="btn sm alt" data-act="wcancel">Discard this walk</button></p>';
     setTimeout(updWalk,0);
     return h;
@@ -851,12 +865,12 @@ function vHealth(p){
 function everyLabel(n){n=+n;return n===1?'day':n===7?'week':n===30?'month':n===90?'3 months':n+' days';}
 function medSheet(id){
   var p=pet(),m=id?find(p.meds||[],'id',id):null;m=m||{};
-  var h='<h3>💊 '+(m.id?'Edit':'Add')+' medicine</h3><form><div class="fld"><label>Name</label><input type="text" name="name" list="dl-med" value="'+esc(m.name||'')+'" required><datalist id="dl-med">'+['Flea & tick','Heartworm','Dewormer','Joint supplement','Allergy pill','Probiotic','Fish oil'].map(function(x){return '<option value="'+x+'">';}).join('')+'</datalist></div>'+
+  var h='<h3>💊 '+(m.id?'Edit':'Add')+' medicine</h3><form><div class="fld"><label>Name</label><input type="text" name="nm" autocomplete="off" autocapitalize="words" list="dl-med" value="'+esc(m.name||'')+'" required><datalist id="dl-med">'+['Flea & tick','Heartworm','Dewormer','Joint supplement','Allergy pill','Probiotic','Fish oil'].map(function(x){return '<option value="'+x+'">';}).join('')+'</datalist></div>'+
     '<div class="fld"><span class="lab">How often</span>'+chips('every',[['1','Daily'],['7','Weekly'],['30','Monthly'],['90','Every 3 months']],String(m.every||30))+'<div class="hint">Or a custom number of days: <input type="number" name="custom" inputmode="numeric" style="width:90px;display:inline-block;padding:6px" value="'+([1,7,30,90].indexOf(+m.every)<0&&m.every?m.every:'')+'"></div></div>'+
     '<div class="fld"><label>Dose <span class="muted small">(optional)</span></label><input type="text" name="dose" value="'+esc(m.dose||'')+'"></div>'+
     '<div class="actions">'+(m.id?'<button type="button" class="btn red" data-act="medDel" data-id="'+m.id+'">Remove</button>':'<button type="button" class="btn alt" data-act="close">Cancel</button>')+'<button class="btn">Save</button></div></form>';
   openSheet(h,function(f){
-    var n=val(f,'name').trim();if(!n)return null;var ev=num(val(f,'custom'))||+val(f,'every')||30;
+    var n=val(f,'nm').trim();if(!n)return null;var ev=num(val(f,'custom'))||+val(f,'every')||30;
     p.meds=p.meds||[];
     if(m.id){m.name=n;m.every=ev;m.dose=val(f,'dose').trim();}else p.meds.push({id:uid(),name:n,every:ev,dose:val(f,'dose').trim()});
     p.mod=Date.now();save();return false;
@@ -868,8 +882,10 @@ function vTrends(p){
   var n=ui.range,days=[];for(var i=n-1;i>=0;i--)days.push(addDays(today(),-i));
   var rows=days.map(function(d){return{d:d,s:summary(p.id,d)};});
   var tot=rows.reduce(function(a,r){a.food+=r.s.food;a.treats+=r.s.treats;a.miles+=r.s.miles;a.poop+=r.s.poop;a.pee+=r.s.pee;a.sc=a.sc.concat(r.s.scores);return a;},{food:0,treats:0,miles:0,poop:0,pee:0,sc:[]});
+  // Average over the days the pet has been logged, so a new pet isn't averaged over empty days before it was added.
+  var first=S.entries.reduce(function(m,e){return e.pet===p.id&&e.ts<m?e.ts:m;},Date.now()),dn=Math.max(1,Math.min(n,daysBetween(dkey(first),today())+1));
   var h='<div class="row between" style="margin-top:12px"><h2 style="margin:0">'+esc(p.name)+'’s trends</h2><div class="seg">'+[7,14,30].map(function(x){return '<button data-act="range" data-n="'+x+'" class="'+(n===x?'on':'')+'">'+x+'d</button>';}).join('')+'</div></div>';
-  h+='<div class="card"><div class="kv"><span>Food per day (avg)</span><b>'+r1(tot.food/n)+' oz</b><span>Treats per day (avg)</span><b>'+r1(tot.treats/n)+'</b>'+(p.kind!=='cat'||tot.miles?'<span>Miles walked</span><b>'+r1(tot.miles)+' mi · '+r1(tot.miles/n)+'/day</b>':'')+'<span>Poops · pees</span><b>'+tot.poop+' · '+tot.pee+'</b><span>Average poop score</span><b>'+(tot.sc.length?r1(tot.sc.reduce(function(a,b){return a+b;},0)/tot.sc.length):'–')+'</b></div></div>';
+  h+='<div class="card"><div class="kv"><span>Food per day (avg)</span><b>'+r1(tot.food/dn)+' oz</b><span>Treats per day (avg)</span><b>'+r1(tot.treats/dn)+'</b>'+(p.kind!=='cat'||tot.miles?'<span>Miles walked</span><b>'+r2(tot.miles)+' mi · '+r2(tot.miles/dn)+'/day</b>':'')+'<span>Poops · pees</span><b>'+tot.poop+' · '+tot.pee+'</b><span>Average poop score</span><b>'+(tot.sc.length?r1(tot.sc.reduce(function(a,b){return a+b;},0)/tot.sc.length):'–')+'</b></div></div>';
   var lab=function(d){var p2=d.split('-');return n<=14?['S','M','T','W','T','F','S'][new Date(+p2[0],+p2[1]-1,+p2[2]).getDay()]:(+p2[2]%5===1?String(+p2[2]):'');};
   h+='<div class="card chart"><h3>🍽️ Food (oz)</h3>'+bars(rows.map(function(r){return[r.s.dry,r.s.wet];}),rows.map(function(r){return lab(r.d);}),['#e7a34f','#2bb3a3'],p.foodOz)+'<div class="legend"><span><i style="background:#e7a34f"></i>Dry</span><span><i style="background:#2bb3a3"></i>Wet</span>'+(p.foodOz?'<span><i style="background:#3a2a1f;height:2px"></i>Daily goal</span>':'')+'</div></div>';
   h+='<div class="card chart"><h3>'+(p.kind==='cat'?'🐟':'🦴')+' Treats</h3>'+bars(rows.map(function(r){return[r.s.treats];}),rows.map(function(r){return lab(r.d);}),['#ff8a3d'],p.treatMax)+'</div>';
@@ -907,7 +923,7 @@ function lineChart(pts){
 
 /* ---------- vet summary ---------- */
 function report(){
-  var p=pet(),lines=['Paw Log — '+p.name+' ('+(p.kind==='cat'?'cat':'dog')+(p.breed?', '+p.breed:'')+(p.born?', born '+p.born:'')+')','Last 14 days, through '+dayLabel(today()).replace('Today',new Date().toLocaleDateString()),''];
+  var p=pet(),lines=['Walky — '+p.name+' ('+(p.kind==='cat'?'cat':'dog')+(p.breed?', '+p.breed:'')+(p.born?', born '+p.born:'')+')','Last 14 days, through '+dayLabel(today()).replace('Today',new Date().toLocaleDateString()),''];
   var ws=S.entries.filter(function(e){return e.pet===p.id&&e.type==='weight';}).sort(function(a,b){return b.ts-a.ts;});
   if(ws[0])lines.push('Weight: '+ws[0].lbs+' lb ('+new Date(ws[0].ts).toLocaleDateString()+')'+(ws[1]?', before that '+ws[1].lbs+' lb ('+new Date(ws[1].ts).toLocaleDateString()+')':''));
   var brands=recent(p.id,'food','brand',3);if(brands.length)lines.push('Food: '+brands.join('; '));
@@ -919,7 +935,7 @@ function report(){
     lines.push(dayLabel(d)+' | '+r2(s.food)+' ('+r2(s.dry)+'/'+r2(s.wet)+') | '+s.treats+' | '+r2(s.miles)+' | '+s.poop+(s.scores.length?' ('+s.scores.join(',')+')':'')+' | '+s.pee+' | '+uniq(notes).join('; '));}
   lines.push('','Poop scores: 1 hard pellets · 2 firm & formed · 3 log-shaped, moist · 4 soft & soggy · 5 mushy · 6 shapeless · 7 watery');
   var txt=lines.join('\n');
-  if(navigator.share)navigator.share({title:p.name+' — Paw Log summary',text:txt}).catch(function(){});
+  if(navigator.share)navigator.share({title:p.name+' — Walky summary',text:txt}).catch(function(){});
   else if(navigator.clipboard)navigator.clipboard.writeText(txt).then(function(){toast('Summary copied');});
   else openSheet('<h3>Vet summary</h3><textarea style="min-height:300px">'+esc(txt)+'</textarea>');
 }
@@ -937,19 +953,19 @@ function vSettings(p){
   h+='<h2>Your activities</h2><div class="card">'+(S.custom.length?'<ul class="tl">'+S.custom.map(function(a){return '<li data-act="custEdit" data-id="'+a.id+'"><span class="e">'+esc(a.emoji)+'</span><span class="d"><b>'+esc(a.name)+'</b><span class="small muted">'+(a.mins?'tracks minutes':'one tap')+'</span></span><span class="muted">Edit ›</span></li>';}).join('')+'</ul>':'<p class="small muted" style="margin:0 0 8px">Add things you want to track that aren’t built in: brushing teeth, grooming, play time, training…</p>')+
     '<button class="btn sm alt" data-act="custEdit" style="margin-top:8px">＋ New activity</button></div>';
   var lb=+localStorage.getItem(BKEY)||0;
-  h+='<h2>Backup & share</h2><div class="card"><p class="small" style="margin-top:0">Paw Log keeps everything on this phone only. Nothing is uploaded.</p>'+
+  h+='<h2>Backup & share</h2><div class="card"><p class="small" style="margin-top:0">Walky keeps everything on this phone only. Nothing is uploaded.</p>'+
     '<p class="small"><b>Two phones, same pets?</b> Tap <b>Save backup</b>, send the file to the other phone (AirDrop or Messages), then on that phone tap <b>Merge a backup</b>. Entries from both phones are combined and nothing is doubled. Do it both ways to keep both phones up to date.</p>'+
     '<p class="small muted">Last backup: '+(lb?ago(lb):'never')+(lb&&Date.now()-lb>30*864e5||!lb&&S.entries.length>20?' <span class="flag">time for a backup</span>':'')+'</p>'+
     '<div class="row"><button class="btn teal block" data-act="export">Save backup</button><button class="btn alt block" data-act="import">Merge a backup</button></div></div>';
-  h+='<h2>Add to Home Screen</h2><div class="card small"><p style="margin-top:0">In Safari tap <b>Share</b> → <b>Add to Home Screen</b>. Always open Paw Log from that icon: it has its own storage, separate from Safari tabs.</p><p class="muted" style="margin-bottom:0">Location is only used during a walk, to measure distance. It is never saved or sent anywhere — only the total miles are kept.</p></div>';
-  h+='<h2>About</h2><div class="card small"><p style="margin:0">Paw Log is a care diary, not a vet. If your pet seems unwell, call your veterinarian.</p><p class="muted" style="margin-bottom:0">'+S.entries.length+' entries on this phone.</p></div>';
+  h+='<h2>Add to Home Screen</h2><div class="card small"><p style="margin-top:0">In Safari tap <b>Share</b> → <b>Add to Home Screen</b>. Always open Walky from that icon: it has its own storage, separate from Safari tabs.</p><p class="muted" style="margin-bottom:0">Location is only used during a walk, to measure distance. It is never saved or sent anywhere — only the total miles are kept.</p></div>';
+  h+='<h2>About</h2><div class="card small"><p style="margin:0">Walky is a care diary, not a vet. If your pet seems unwell, call your veterinarian.</p><p class="muted" style="margin-bottom:0">'+S.entries.length+' entries on this phone.</p></div>';
   h+='<p style="text-align:center;margin:24px 0"><button class="btn sm alt" data-act="wipe">Erase everything on this phone</button></p>';
   return h;
 }
 function petSheet(id){
   var x=id?petById(id):null,isNew=!x;x=x||{kind:'dog',emoji:'🐶'};
   var h='<h3>'+(isNew?'Add a pet':'Edit '+esc(x.name))+'</h3><form data-kind="'+x.kind+'">'+
-    '<div class="fld"><label>Name</label><input type="text" name="name" value="'+esc(x.name||'')+'" required></div>'+
+    '<div class="fld"><label>Pet’s name</label><input type="text" name="nm" autocomplete="off" autocapitalize="words" value="'+esc(x.name||'')+'" required></div>'+
     '<div class="fld">'+chips('kind',[['dog','🐶 Dog'],['cat','🐱 Cat']],x.kind)+'</div>'+
     '<div class="fld"><span class="lab">Picture</span>'+chips('emoji',DOG_EMOJI.concat(CAT_EMOJI).map(function(e){return[e,e];}),x.emoji)+'</div>'+
     '<div class="two"><div class="fld"><label>Breed</label><input type="text" name="breed" value="'+esc(x.breed||'')+'"></div><div class="fld"><label>Birthday</label><input type="date" name="born" value="'+esc(x.born||'')+'"></div></div>'+
@@ -958,7 +974,7 @@ function petSheet(id){
     '<div class="two"><div class="fld"><label>Treat limit</label>'+stepper('treatMax',x.treatMax||'',1)+'</div><div class="fld"><label>Walk goal (mi)</label>'+stepper('walkGoal',x.walkGoal||'',0.5,'mi')+'</div></div>'+
     '<div class="actions">'+(isNew?'<button type="button" class="btn alt" data-act="close">Cancel</button>':'<button type="button" class="btn red" data-act="petDel" data-id="'+x.id+'">Remove</button>')+'<button class="btn">Save</button></div></form>';
   openSheet(h,function(f){
-    var n=val(f,'name').trim();if(!n){toast('Give your pet a name');return null;}
+    var n=val(f,'nm').trim();if(!n){toast('Give your pet a name');return null;}
     var o=isNew?{id:uid(),meds:[]}:x;
     o.name=n;o.kind=val(f,'kind');o.emoji=val(f,'emoji')||(o.kind==='cat'?'🐱':'🐶');o.breed=val(f,'breed').trim();o.born=val(f,'born');
     o.foodOz=num(val(f,'foodOz'))||0;o.treatMax=Math.round(num(val(f,'treatMax')))||0;o.walkGoal=num(val(f,'walkGoal'))||0;o.mod=Date.now();
@@ -968,10 +984,10 @@ function petSheet(id){
 
 /* ---------- backup / merge ---------- */
 function exportData(){
-  var blob=new Blob([JSON.stringify({app:'pawlog',v:1,exported:Date.now(),data:S},null,1)],{type:'application/json'});
-  var name='pawlog-backup-'+today()+'.json',done=function(){localStorage.setItem(BKEY,Date.now());render();};
+  var blob=new Blob([JSON.stringify({app:'walky',v:1,exported:Date.now(),data:S},null,1)],{type:'application/json'});
+  var name='walky-backup-'+today()+'.json',done=function(){localStorage.setItem(BKEY,Date.now());render();};
   try{var file=new File([blob],name,{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:'Paw Log backup'}).then(done).catch(function(){});return;}}catch(e){}
+    if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:'Walky backup'}).then(done).catch(function(){});return;}}catch(e){}
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();done();
 }
 function mergeData(inc){
@@ -989,7 +1005,7 @@ function mergeData(inc){
 
 /* ---------- toast & fun ---------- */
 var toastT,toastFn;
-function toast(msg,btn,fn){var t=$('#toast');$('#toastmsg').textContent=msg;$('#toastbtn').textContent=btn||'';$('#toastbtn').style.display=btn?'':'none';toastFn=fn;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('on');},btn?5000:2600);}
+function toast(msg,btn,fn){var t=$('#toast');t.classList.toggle('top',!!W&&ui.tab==='walk');$('#toastmsg').textContent=msg;$('#toastbtn').textContent=btn||'';$('#toastbtn').style.display=btn?'':'none';toastFn=fn;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('on');},btn?5000:2600);}
 $('#toastbtn').addEventListener('click',function(){$('#toast').classList.remove('on');if(toastFn)toastFn();});
 function plain(t){return String(t).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>');}
 function bump(n){if(!n)return;n.classList.remove('bump');void n.offsetWidth;n.classList.add('bump');setTimeout(function(){n.classList.remove('bump');},220);}
@@ -1006,6 +1022,7 @@ document.addEventListener('click',function(ev){
   else if(a==='log'){var t=el.dataset.type;if(t==='litter')logSheet('poop',null,{where:'litter'});else logSheet(t);}
   else if(a==='edit'){var e=find(S.entries,'id',id);if(e)logSheet(e.type==='potty'?e.kind:e.type,e);}
   else if(a==='close')closeSheet();
+  else if(a==='homeTipX'){S.look.hideHomeTip=true;save();render();}
   else if(a==='fab')fabSheet();
   else if(a==='fablog'){var ft=el.dataset.type;closeSheet();setTimeout(function(){if(ft==='litter')logSheet('poop',null,{where:'litter'});else logSheet(ft);},0);}
   else if(a==='custlog'){if(held){held=false;return;}closeSheet();setTimeout(function(){logSheet('custom',null,{act:id});},0);}
@@ -1015,7 +1032,7 @@ document.addEventListener('click',function(ev){
   else if(a==='wmode'){ui.walkForce=ui.walkForce==null?!outdoorNow():!ui.walkForce;render();}
   else if(a==='step'){var f=el.closest('form'),inp=f.elements[el.dataset.n];inp.value=Math.max(0,r2(num(inp.value)+num(el.dataset.d)));}
   else if(a==='fill'){ev.preventDefault();el.closest('form').elements[el.dataset.n].value=el.dataset.v;}
-  else if(a==='delEntry'){if(lastTap!==a+id){lastTap=a+id;el.textContent='Tap again to delete';return;}var de=find(S.entries,'id',id);delEntry(id);closeSheet();render();toast('Deleted','Undo',function(){delete S.dead[id];S.entries.push(de);save();render();});}
+  else if(a==='delEntry'){if(lastTap!==a+id){lastTap=a+id;el.textContent='Tap to confirm';return;}var de=find(S.entries,'id',id);delEntry(id);closeSheet();render();toast('Deleted','Undo',function(){delete S.dead[id];S.entries.push(de);save();render();});}
   else if(a==='petEdit')petSheet(id);
   else if(a==='petDel'){if(lastTap!==a+id){lastTap=a+id;el.textContent='Tap again: removes all of this pet’s entries';return;}S.pets=S.pets.filter(function(x){return x.id!==id;});S.entries.filter(function(e){return e.pet===id;}).forEach(function(e){S.dead[e.id]=Date.now();});S.entries=S.entries.filter(function(e){return e.pet!==id;});S.ui.pet=S.pets[0]&&S.pets[0].id;save();closeSheet();render();}
   else if(a==='medEdit')medSheet(id);
@@ -1048,6 +1065,8 @@ document.addEventListener('change',function(ev){
   if(ev.target.name==='color')colorHint();
   if(ev.target.name==='score')scoreHint();
 });
+// iOS spends Return on accepting a datalist suggestion and never submits, so Return in a sheet field saves directly.
+document.addEventListener('keydown',function(ev){var t=ev.target;if(ev.key!=='Enter'||ev.isComposing||t.tagName!=='INPUT'||!t.form||!t.closest('#sheet'))return;ev.preventDefault();var f=t.form;if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));});
 document.addEventListener('submit',function(ev){
   ev.preventDefault();if(!sheetSave)return;
   var r=sheetSave(ev.target);if(r===null)return;
@@ -1064,7 +1083,7 @@ document.addEventListener('submit',function(ev){
 });
 $('#filein').addEventListener('change',function(){
   var file=this.files[0];this.value='';if(!file)return;
-  var rd=new FileReader();rd.onload=function(){try{var d=JSON.parse(rd.result);if(d.app!=='pawlog'||!d.data)throw 0;var r=mergeData(d.data);render();toast('Merged: '+r.add+' new, '+r.upd+' updated');}catch(e){toast('That file isn’t a Paw Log backup');}};rd.readAsText(file);
+  var rd=new FileReader();rd.onload=function(){try{var d=JSON.parse(rd.result);if((d.app!=='walky'&&d.app!=='pawlog')||!d.data)throw 0;var r=mergeData(d.data);render();toast('Merged: '+r.add+' new, '+r.upd+' updated');}catch(e){toast('That file isn’t a Walky backup');}};rd.readAsText(file);
 });
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){if(W){keepAwake();updWalk();}if(ui.day!==today()&&ui.tab==='today'&&!$('#scrim').classList.contains('on')){/* new day */}}});
 
