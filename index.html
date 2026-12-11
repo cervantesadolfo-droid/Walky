@@ -32,8 +32,10 @@ header{position:sticky;top:0;z-index:20;background:rgba(255,246,234,.94);-webkit
 .pchip.on{background:var(--accent);color:#fff}
 .pchip.on .av{background:rgba(255,255,255,.25)}
 .pchip.add{padding:6px 14px;color:var(--mute)}
+.pimg{width:1.3em;height:1.3em;border-radius:50%;object-fit:cover;vertical-align:-.3em;display:inline-block;background:var(--soft)}.pchip .av .pimg,.hero .ring .pimg,.photoprev .pimg{width:100%;height:100%;vertical-align:0}.hero .ring{overflow:hidden}
+.photoblk{display:flex;align-items:center;gap:14px}.photoprev{width:76px;height:76px;flex:none;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:44px;overflow:hidden;box-shadow:var(--shadow)}.photobtns{display:flex;flex-wrap:wrap;gap:8px}.photobtns input{position:absolute;opacity:0;width:1px;height:1px}
 .pchip .ck{font-size:13px;font-weight:900;opacity:.85;margin-left:-2px}.pchip:not(.on) .ck{opacity:.35}
-.mini .mh{display:flex;align-items:center;gap:8px;font:800 19px/1.1 "Baloo 2",sans-serif}.mini .mh .av{font-size:26px}
+.mini .mh{width:100%;text-align:left;display:flex;align-items:center;gap:8px;font:800 19px/1.1 "Baloo 2",sans-serif}.mini .mh .av{font-size:26px}
 .minis{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}.minis>div{background:var(--soft);border-radius:12px;padding:8px 8px 7px;min-width:0}
 .minis b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.minis span{display:block;font-size:11.5px;color:var(--mute);font-weight:700}.minis .meter{margin-top:5px}
 .medrow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 12px;margin:8px 0;box-shadow:var(--shadow)}.medrow .av{font-size:24px}.medrow .grow{flex:1;min-width:0}.medrow .done{color:#2bb3a3;font-weight:800}
@@ -353,6 +355,9 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast(
 var ui={tab:S.ui.tab||'today',day:today(),range:7};
 function pet(){return find(S.pets,'id',S.ui.pet)||S.pets[0]||null;}
 function petById(id){return find(S.pets,'id',id);}
+// A pet's picture: their photo if one was added, otherwise their emoji.
+var PHOTO_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
+function av(p){return p&&p.photo&&PHOTO_RE.test(p.photo)?'<img class="pimg" src="'+p.photo+'" alt="">':esc(p?p.emoji:'');}
 // Several pets can be picked at once on Today; logging then goes to all of them (or asks whose).
 function selIds(){var a=(S.ui.sel||[]).filter(function(id){return petById(id);}),p=pet();if(!a.length&&p)a=[p.id];return a;}
 function multiOn(){return ui.tab==='today'&&selIds().length>1;}
@@ -412,7 +417,7 @@ function render(){
 function renderPets(){
   var p=pet();
   var many=ui.tab==='today'&&S.pets.length>1,sel=selIds();
-  $('#pets').innerHTML=S.pets.map(function(x){var on=many?sel.indexOf(x.id)>=0:p&&x.id===p.id;return '<button class="pchip'+(on?' on':'')+'" data-act="pick" data-id="'+x.id+'" aria-pressed="'+!!on+'"><span class="av">'+esc(x.emoji)+'</span>'+esc(x.name)+(many?'<span class="ck">'+(on?'✓':'＋')+'</span>':'')+'</button>';}).join('')+
+  $('#pets').innerHTML=S.pets.map(function(x){var on=many?sel.indexOf(x.id)>=0:p&&x.id===p.id;return '<button class="pchip'+(on?' on':'')+'" data-act="pick" data-id="'+x.id+'" aria-pressed="'+!!on+'"><span class="av">'+av(x)+'</span>'+esc(x.name)+(many?'<span class="ck">'+(on?'✓':'＋')+'</span>':'')+'</button>';}).join('')+
     '<button class="pchip add" data-act="petEdit">＋ Pet</button>';
   $('#tag').textContent=p?(p.kind==='cat'?'Cat':'Dog')+' log':'';
   // Pet hero card: the selected pet, shown big under the chips
@@ -421,7 +426,7 @@ function renderPets(){
   var ws=S.entries.filter(function(e){return e.pet===p.id&&e.type==='weight';}).sort(function(a,b){return b.ts-a.ts;})[0];
   var bits=[p.breed?esc(p.breed):(p.kind==='cat'?'Cat':'Dog'),age(p.born),ws?ws.lbs+' lb':''].filter(Boolean).join(' · ');
   var key=p.id;
-  hero.innerHTML='<button class="hero" data-act="petEdit" data-id="'+p.id+'"><span class="ring">'+esc(p.emoji)+'</span><span><b>'+esc(p.name)+'</b><small>'+bits+'</small></span></button>';
+  hero.innerHTML='<button class="hero" data-act="petEdit" data-id="'+p.id+'"><span class="ring">'+av(p)+'</span><span><b>'+esc(p.name)+'</b><small>'+bits+'</small></span></button>';
   if(heroFor!==key&&heroFor!==null){var el=hero.firstChild;if(el.animate&&!reduced())el.animate([{opacity:0,transform:'translateY(6px) scale(.98)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.23,1,.32,1)'});}
   heroFor=key;
 }
@@ -442,7 +447,7 @@ function vTodayMulti(){
   var day=ui.day,ids=selIds(),pets=ids.map(petById),h=homeTip()+dayNav(day);
   pets.forEach(function(p){h+=dueAlerts(p,day);});
   pets.forEach(function(p){var s=summary(p.id,day),isCat=p.kind==='cat',useWalk=!isCat||s.walks||p.walkGoal;
-    h+='<div class="card mini'+(s.flags.length?' alert':'')+'"><div class="mh"><span class="av">'+esc(p.emoji)+'</span>'+esc(p.name)+'</div>'+
+    h+='<div class="card mini'+(s.flags.length?' alert':'')+'"><button class="mh" data-act="petEdit" data-id="'+p.id+'"><span class="av">'+av(p)+'</span>'+esc(p.name)+'<span class="small muted" style="margin-left:auto;font:700 13px system-ui">Edit ›</span></button>'+
       (s.flags.length?'<p class="small" style="margin:6px 0 0">'+uniq(s.flags).map(esc).join(' · ')+'</p>':'')+
       '<div class="minis">'+miniStat('🍽️ Food oz',r2(s.food)+(p.foodOz?'/'+p.foodOz:''),p.foodOz?s.food/p.foodOz*100:null)+
       miniStat((isCat?'🐟':'🦴')+' Treats',s.treats+(p.treatMax?'/'+p.treatMax:''),p.treatMax?s.treats/p.treatMax*100:null,(p.treatMax&&s.treats>p.treatMax)||(p.kcalDay&&s.treatKcal>p.kcalDay*0.1))+
@@ -530,7 +535,7 @@ function timeline(list,day){
   list.slice().reverse().forEach(function(e){if(e.type==='potty'&&e.kind==='pee')lastPee=e.ts;});
   if(day===today()&&lastPee&&Date.now()-lastPee>6*36e5)out.push('<li class="gap">⏰ No pee logged for '+Math.floor((Date.now()-lastPee)/36e5)+' hours</li>');
   list.forEach(function(e){var x=describe(e),fl=flagsOf(e);var c=e.type==='potty'?(e.kind==='poop'?'#8a5a33':'#e0b62a'):(TYPE_COLOR[e.type]||'#ccc');
-    out.push('<li data-act="edit" data-id="'+e.id+'" style="--c:'+c+'"><div class="t">'+hm(e.ts)+'</div><b>'+(ui.petTag&&petById(e.pet)?esc(petById(e.pet).emoji)+' ':'')+icon(e)+' '+x.t+(fl.length?'<span class="flag">check</span>':'')+'</b><span class="small muted">'+x.d+'</span></li>');});
+    out.push('<li data-act="edit" data-id="'+e.id+'" style="--c:'+c+'"><div class="t">'+hm(e.ts)+'</div><b>'+(ui.petTag&&petById(e.pet)?av(petById(e.pet))+' ':'')+icon(e)+' '+x.t+(fl.length?'<span class="flag">check</span>':'')+'</b><span class="small muted">'+x.d+'</span></li>');});
   return out.join('');
 }
 // Option C: bubbles grouped into morning, afternoon, evening and night
@@ -539,7 +544,7 @@ function partsLog(list){
   parts.forEach(function(pt){
     var items=list.filter(function(e){var hr=new Date(e.ts).getHours();if(hr<5)hr+=24;return hr>=pt[1]&&hr<pt[2];}).reverse();
     if(!items.length)return;
-    h+='<div class="part"><h4>'+pt[0]+'</h4><div class="card">'+items.map(function(e){return '<button class="bub'+(flagsOf(e).length?' bad':'')+'" data-act="edit" data-id="'+e.id+'">'+(ui.petTag&&petById(e.pet)?esc(petById(e.pet).emoji):'')+icon(e)+' '+bubText(e)+'</button>';}).join('')+'</div></div>';});
+    h+='<div class="part"><h4>'+pt[0]+'</h4><div class="card">'+items.map(function(e){return '<button class="bub'+(flagsOf(e).length?' bad':'')+'" data-act="edit" data-id="'+e.id+'">'+(ui.petTag&&petById(e.pet)?av(petById(e.pet)):'')+icon(e)+' '+bubText(e)+'</button>';}).join('')+'</div></div>';});
   return h;
 }
 function bubText(e){
@@ -590,7 +595,7 @@ function dueAlerts(p,day){
   var out=[];
   (p.meds||[]).forEach(function(m){var st=medStatus(p,m);if(st.due<=0)out.push('<div class="row between"><span>💊 <b>'+esc(m.name)+'</b> <span class="small muted">'+(st.last?(st.due<0?'overdue '+(-st.due)+' day'+(st.due<-1?'s':''):'due today'):'not logged yet')+'</span></span><button class="btn sm teal" data-act="giveMed" data-id="'+m.id+'" data-pet="'+p.id+'">Given ✓</button></div>');});
   S.entries.filter(function(e){return e.pet===p.id&&e.type==='vet'&&e.next;}).forEach(function(e){var dd=daysBetween(today(),e.next);if(dd>=0&&dd<=14&&!vetLater(p,e))out.push('<div class="row between"><span>🏥 <b>'+esc(e.reason||'Vet')+'</b> <span class="small muted">'+(dd===0?'today':'in '+dd+' days')+'</span></span></div>');});
-  return out.length?'<div class="card alert warn"><b>Due'+(multiOn()?' · '+esc(p.emoji)+' '+esc(p.name):'')+'</b>'+out.map(function(x){return '<p>'+x+'</p>';}).join('')+'</div>':'';
+  return out.length?'<div class="card alert warn"><b>Due'+(multiOn()?' · '+av(p)+' '+esc(p.name):'')+'</b>'+out.map(function(x){return '<p>'+x+'</p>';}).join('')+'</div>':'';
 }
 function vetLater(p,e){return S.entries.some(function(x){return x.pet===p.id&&x.type==='vet'&&x.reason===e.reason&&x.ts>e.ts;});}
 function daysBetween(a,b){var pa=a.split('-'),pb=b.split('-');return Math.round((new Date(+pb[0],+pb[1]-1,+pb[2])-new Date(+pa[0],+pa[1]-1,+pa[2]))/864e5);}
@@ -755,7 +760,7 @@ function startLog(type,extra){
 }
 var WHOSE_LAB={poop:'💩 Poop',pee:'💧 Pee',med:'💊 Meds',symptom:'🤒 Symptom',weight:'⚖️ Weight',vet:'🏥 Vet visit'};
 function whoseSheet(type,x,ids){
-  openSheet('<h3>'+(WHOSE_LAB[type]||'Log')+' · whose?</h3><div class="whose">'+ids.map(function(id){var q=petById(id);return '<button class="qbtn" data-act="whose" data-id="'+id+'" data-type="'+type+'" data-where="'+esc(x.where||'')+'"><span class="e">'+esc(q.emoji)+'</span>'+esc(q.name)+'</button>';}).join('')+'</div>',null);
+  openSheet('<h3>'+(WHOSE_LAB[type]||'Log')+' · whose?</h3><div class="whose">'+ids.map(function(id){var q=petById(id);return '<button class="qbtn" data-act="whose" data-id="'+id+'" data-type="'+type+'" data-where="'+esc(x.where||'')+'"><span class="e">'+av(q)+'</span>'+esc(q.name)+'</button>';}).join('')+'</div>',null);
 }
 /* Meds pop-up: when Walky opens, and before logging, if a picked pet has meds due. */
 var medsThen=null,medsIds=[],medsGiven=[];
@@ -767,7 +772,7 @@ function guard(ids,fn){
 function medsPrompt(){var all=S.pets.map(function(q){return q.id;});if(W||!all.length||!dueMeds(all).length||$('#scrim').classList.contains('on'))return;medsThen=null;medsIds=all;medsGiven=[];medsSheet();}
 function medsSheet(){
   var due=dueMeds(medsIds);
-  var row=function(x,done){var st=medStatus(x.p,x.m);return '<div class="medrow"><span class="av">'+esc(x.p.emoji)+'</span><span class="grow"><b>'+esc(x.m.name)+'</b><br><span class="small muted">'+esc(x.p.name)+(done?'':' · '+(st.last?(st.due<0?'overdue '+(-st.due)+' day'+(st.due<-1?'s':''):'due today'):'not logged yet'))+'</span></span>'+
+  var row=function(x,done){var st=medStatus(x.p,x.m);return '<div class="medrow"><span class="av">'+av(x.p)+'</span><span class="grow"><b>'+esc(x.m.name)+'</b><br><span class="small muted">'+esc(x.p.name)+(done?'':' · '+(st.last?(st.due<0?'overdue '+(-st.due)+' day'+(st.due<-1?'s':''):'due today'):'not logged yet'))+'</span></span>'+
     (done?'<span class="done">Given ✓</span>':'<button class="btn sm teal" data-act="medGive" data-id="'+x.m.id+'" data-pet="'+x.p.id+'">Log it</button>')+'</div>';};
   var h='<h3>💊 Meds due</h3><p class="small muted" style="margin-top:-4px">Log them now so nobody gives a double dose.</p>'+due.map(function(x){return row(x,false);}).join('')+medsGiven.map(function(x){return row(x,true);}).join('')+
     '<div class="actions"><button type="button" class="btn '+(due.length?'alt':'')+' block" data-act="medsGo">'+(due.length?'Remind me later':medsThen?'Continue':'Done')+'</button></div>';
@@ -923,7 +928,7 @@ function vWalk(p){
     W.pets.forEach(function(pid){var x=petById(pid);if(!x)return;
       var pp=S.entries.filter(function(e){return e.walkId===W.id&&e.pet===pid;});
       var np=pp.filter(function(e){return e.kind==='poop';}).length,nw=pp.filter(function(e){return e.kind==='pee';}).length;
-      h+='<div class="card potcard"><div class="row" style="margin-bottom:8px"><span style="font-size:22px">'+esc(x.emoji)+'</span><b>'+esc(x.name)+'</b></div><div class="potgrid">'+
+      h+='<div class="card potcard"><div class="row" style="margin-bottom:8px"><span style="font-size:22px">'+av(x)+'</span><b>'+esc(x.name)+'</b></div><div class="potgrid">'+
         '<button class="potbtn" data-act="wpoop" data-id="'+pid+'"><span class="e">💩</span>Poop<span class="n">'+np+'</span></button>'+
         '<button class="potbtn" data-act="wpee" data-id="'+pid+'"><span class="e">💧</span>Pee<span class="n">'+nw+'</span></button></div></div>';});
     h+='<p class="small muted" style="text-align:center">Keep Walky open with the screen on — iPhone pauses GPS for web apps when the screen locks or you switch apps.</p>';
@@ -933,7 +938,7 @@ function vWalk(p){
   }
   var dogs=S.pets.filter(function(x){return x.kind!=='cat';});var pre=selIds().filter(function(id){return petById(id).kind!=='cat';});if(!pre.length)pre=(p.kind!=='cat'?[p.id]:[]);
   var h2='<div class="card walkbig"><div style="font-size:64px">🦮</div><h2 style="margin-top:0">Start a walk</h2><p class="muted small">Tracks time and distance with your phone’s GPS. Tap Poop or Pee during the walk to log them on the spot.</p>'+
-    '<form id="wform"><div class="chips" style="justify-content:center;margin:12px 0">'+S.pets.map(function(x){return '<label class="chip"><input type="checkbox" name="wp" value="'+x.id+'"'+(pre.indexOf(x.id)>=0||(!pre.length&&x.id===p.id)?' checked':'')+'><span>'+esc(x.emoji)+' '+esc(x.name)+'</span></label>';}).join('')+'</div>'+
+    '<form id="wform"><div class="chips" style="justify-content:center;margin:12px 0">'+S.pets.map(function(x){return '<label class="chip"><input type="checkbox" name="wp" value="'+x.id+'"'+(pre.indexOf(x.id)>=0||(!pre.length&&x.id===p.id)?' checked':'')+'><span>'+av(x)+' '+esc(x.name)+'</span></label>';}).join('')+'</div>'+
     '<button type="button" class="btn block" data-act="wstart" style="font-size:19px;padding:16px">▶ Start walk</button></form>'+
     '<p style="margin:12px 0 0"><button class="btn sm alt" data-act="wmanual">＋ Add a walk by hand</button></p></div>';
   var walks=S.entries.filter(function(e){return e.pet===p.id&&e.type==='walk';}).sort(function(a,b){return b.ts-a.ts;}).slice(0,10);
@@ -1046,7 +1051,7 @@ function report(){
 /* ---------- settings ---------- */
 function vSettings(p){
   var h='<h2>Pets</h2>';
-  h+=S.pets.length?S.pets.map(function(x){return '<div class="card row between" data-act="petEdit" data-id="'+x.id+'"><span class="row"><span style="font-size:32px">'+esc(x.emoji)+'</span><span><b>'+esc(x.name)+'</b><br><span class="small muted">'+(x.kind==='cat'?'Cat':'Dog')+(x.breed?' · '+esc(x.breed):'')+(x.foodOz?' · '+x.foodOz+' oz food/day':'')+(x.treatMax?' · '+x.treatMax+' treats/day':'')+'</span></span></span><span class="muted">Edit ›</span></div>';}).join(''):'';
+  h+=S.pets.length?S.pets.map(function(x){return '<div class="card row between" data-act="petEdit" data-id="'+x.id+'"><span class="row"><span style="font-size:32px">'+av(x)+'</span><span><b>'+esc(x.name)+'</b><br><span class="small muted">'+(x.kind==='cat'?'Cat':'Dog')+(x.breed?' · '+esc(x.breed):'')+(x.foodOz?' · '+x.foodOz+' oz food/day':'')+(x.treatMax?' · '+x.treatMax+' treats/day':'')+'</span></span></span><span class="muted">Edit ›</span></div>';}).join(''):'';
   h+='<button class="btn block alt" data-act="petEdit">＋ Add a pet</button>';
   var seg=function(k,opts){return '<div class="seg">'+opts.map(function(o){return '<button data-act="look" data-k="'+k+'" data-v="'+o[0]+'" class="'+(S.look[k]===o[0]?'on':'')+'">'+o[1]+'</button>';}).join('')+'</div>';};
   h+='<h2>Look & layout</h2><div class="card look">'+
@@ -1065,12 +1070,31 @@ function vSettings(p){
   h+='<p style="text-align:center;margin:24px 0"><button class="btn sm alt" data-act="wipe">Erase everything on this phone</button></p>';
   return h;
 }
+// Shrinks a photo to a 320 px square (center crop) so it fits easily in the phone's storage (~30 KB).
+function loadPhoto(file,done){
+  var url=URL.createObjectURL(file),img=new Image();
+  img.onload=function(){var n=320,c=document.createElement('canvas');c.width=c.height=n;var w=img.naturalWidth,h=img.naturalHeight,sz=Math.min(w,h);
+    c.getContext('2d').drawImage(img,(w-sz)/2,(h-sz)/2,sz,sz,0,0,n,n);URL.revokeObjectURL(url);done(c.toDataURL('image/jpeg',0.82));};
+  img.onerror=function(){URL.revokeObjectURL(url);toast('That photo couldn’t be opened. Try another one.');};
+  img.src=url;
+}
+function setPhoto(f,data){
+  f.elements.photo.value=data||'';
+  var kind=val(f,'kind'),em=val(f,'emoji')||(kind==='cat'?'🐱':'🐶');
+  $('#photoprev').innerHTML=data?'<img class="pimg" src="'+data+'" alt="">':esc(em);
+  var del=f.querySelector('[data-act=photoDel]');if(del)del.hidden=!data;
+  var lb=f.querySelector('.photobtns label');if(lb)lb.firstChild.textContent='📷 '+(data?'Change photo':'Add a photo');
+}
 function petSheet(id){
   var x=id?petById(id):null,isNew=!x;x=x||{kind:'dog',emoji:'🐶'};
   var h='<h3>'+(isNew?'Add a pet':'Edit '+esc(x.name))+'</h3><form data-kind="'+x.kind+'">'+
     '<div class="fld"><label>Pet’s name</label><input type="text" name="nm" autocomplete="off" autocapitalize="words" value="'+esc(x.name||'')+'" required></div>'+
     '<div class="fld">'+chips('kind',[['dog','🐶 Dog'],['cat','🐱 Cat']],x.kind)+'</div>'+
-    '<div class="fld"><span class="lab">Picture</span>'+chips('emoji',DOG_EMOJI.concat(CAT_EMOJI).map(function(e){return[e,e];}),x.emoji)+'</div>'+
+    '<div class="fld"><span class="lab">Photo</span><div class="photoblk"><span class="photoprev" id="photoprev">'+av(x)+'</span><div><div class="photobtns">'+
+      '<label class="btn sm">📷 '+(x.photo?'Change photo':'Add a photo')+'<input type="file" name="photofile" accept="image/*"></label>'+
+      '<button type="button" class="btn sm alt" data-act="photoDel"'+(x.photo?'':' hidden')+'>Remove</button></div><div class="hint">Take one or pick from your photos. It stays on this phone.</div></div></div>'+
+      '<input type="hidden" name="photo" value="'+esc(x.photo||'')+'"></div>'+
+    '<div class="fld"><span class="lab">Emoji <span class="muted small">(used when there’s no photo)</span></span>'+chips('emoji',DOG_EMOJI.concat(CAT_EMOJI).map(function(e){return[e,e];}),x.emoji)+'</div>'+
     '<div class="two"><div class="fld"><label>Breed</label><input type="text" name="breed" value="'+esc(x.breed||'')+'"></div><div class="fld"><label>Birthday</label><input type="date" name="born" value="'+esc(x.born||'')+'"></div></div>'+
     '<h3 style="margin-top:14px;font-size:17px">Daily goals <span class="muted small">(optional)</span></h3>'+
     '<div class="fld"><label>Food per day</label>'+stepper('foodOz',x.foodOz||'',0.5,'oz')+'<div class="hint">Use the amount your vet or the food bag recommends.</div>'+(isNew?'':'<button type="button" class="btn sm alt" style="margin-top:8px" data-act="feedCalc" data-id="'+x.id+'">🧮 Work it out for me</button>')+'</div>'+
@@ -1079,7 +1103,7 @@ function petSheet(id){
   openSheet(h,function(f){
     var n=val(f,'nm').trim();if(!n){toast('Give your pet a name');return null;}
     var o=isNew?{id:uid(),meds:[]}:x;
-    o.name=n;o.kind=val(f,'kind');o.emoji=val(f,'emoji')||(o.kind==='cat'?'🐱':'🐶');o.breed=val(f,'breed').trim();o.born=val(f,'born');
+    o.name=n;o.kind=val(f,'kind');o.emoji=val(f,'emoji')||(o.kind==='cat'?'🐱':'🐶');var ph=val(f,'photo');if(PHOTO_RE.test(ph))o.photo=ph;else delete o.photo;o.breed=val(f,'breed').trim();o.born=val(f,'born');
     o.foodOz=num(val(f,'foodOz'))||0;o.treatMax=Math.round(num(val(f,'treatMax')))||0;o.walkGoal=num(val(f,'walkGoal'))||0;o.mod=Date.now();
     if(isNew){S.pets.push(o);S.ui.pet=o.id;}save();return false;
   });
@@ -1206,6 +1230,7 @@ document.addEventListener('click',function(ev){
   else if(a==='fill'){ev.preventDefault();el.closest('form').elements[el.dataset.n].value=el.dataset.v;}
   else if(a==='delEntry'){if(lastTap!==a+id){lastTap=a+id;el.textContent='Tap to confirm';return;}var de=find(S.entries,'id',id);delEntry(id);closeSheet();render();toast('Deleted','Undo',function(){delete S.dead[id];S.entries.push(de);save();render();});}
   else if(a==='petEdit')petSheet(id);
+  else if(a==='photoDel'){setPhoto(el.closest('form'),'');}
   else if(a==='feedCalc'){closeSheet();setTimeout(function(){feedSheet(id);},0);}
   else if(a==='petDel'){if(lastTap!==a+id){lastTap=a+id;el.textContent='Tap again: removes all of this pet’s entries';return;}S.pets=S.pets.filter(function(x){return x.id!==id;});S.entries.filter(function(e){return e.pet===id;}).forEach(function(e){S.dead[e.id]=Date.now();});S.entries=S.entries.filter(function(e){return e.pet!==id;});S.ui.pet=S.pets[0]&&S.pets[0].id;save();closeSheet();render();}
   else if(a==='medEdit')medSheet(id);
@@ -1237,6 +1262,8 @@ document.addEventListener('change',function(ev){
   if(ev.target.name==='kind'&&(ev.target.value==='poop'||ev.target.value==='pee'))f.dataset.pk=ev.target.value;
   if(ev.target.name==='kind'&&(ev.target.value==='dog'||ev.target.value==='cat')){var em=f.querySelector('[name=emoji][value="'+(ev.target.value==='cat'?'🐱':'🐶')+'"]');if(em)em.checked=true;}
   if(ev.target.name==='color')colorHint();
+  if(ev.target.name==='photofile'&&ev.target.files[0]){var pf=f;loadPhoto(ev.target.files[0],function(d){setPhoto(pf,d);});ev.target.value='';}
+  if(ev.target.name==='emoji'&&f.elements.photo&&!f.elements.photo.value)setPhoto(f,'');
   if(ev.target.name==='score')scoreHint();
   if(f.id==='feedform')updFeed();
 });
