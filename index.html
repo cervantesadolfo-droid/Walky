@@ -114,7 +114,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .stepper button{width:48px;height:48px;flex:none;border-radius:12px;background:var(--card);border:1.5px solid var(--line);font-size:24px;font-weight:800}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .two .stepper{gap:4px}.two .stepper button{width:38px;height:44px;font-size:20px}.two .stepper input{padding:10px 4px;font-size:18px}.two .stepper b{display:none}
-form[data-ft=dry] .wetonly,form[data-ft=wet] .dryonly{display:none}
+form[data-ft=dry] .wetonly,form[data-ft=wet] .dryonly,form:not([data-ft=mixed]) .mixonly{display:none}
+.feedres{background:var(--soft);border-radius:14px;padding:12px 14px;margin:4px 0 10px}.feedres.warn{background:#fff6d9}
+.feedres .big{font-family:'Baloo 2',system-ui;font-size:22px;font-weight:800;line-height:1.2}
+.feedres ul{list-style:none;margin:8px 0 0;padding:0}.feedres li{margin:5px 0}
 form[data-pk=pee] .poop,form[data-pk=poop] .pee{display:none}
 .actions{display:flex;gap:10px;margin-top:16px}
 .actions .btn{flex:1}
@@ -434,7 +437,7 @@ function vToday(p){
   else{
   h+='<div class="tiles">';
   h+=tile('🍽️','Food',r2(s.food)+'<small> oz</small>',(p.foodOz?'of '+p.foodOz+' oz · ':'')+(s.meals?'dry '+r2(s.dry)+' · wet '+r2(s.wet):'no meals yet'),p.foodOz?foodPct:null,false,'food');
-  h+=tile(isCat?'🐟':'🦴','Treats',s.treats+(p.treatMax?'<small> / '+p.treatMax+'</small>':''),s.treatKcal?Math.round(s.treatKcal)+' kcal':'',p.treatMax?trPct:null,p.treatMax&&s.treats>p.treatMax,'treat');
+  h+=tile(isCat?'🐟':'🦴','Treats',s.treats+(p.treatMax?'<small> / '+p.treatMax+'</small>':''),s.treatKcal?Math.round(s.treatKcal)+' kcal'+(p.kcalDay?' · '+Math.round(s.treatKcal/p.kcalDay*100)+'% of day':''):'',p.treatMax?trPct:null,(p.treatMax&&s.treats>p.treatMax)||(p.kcalDay&&s.treatKcal>p.kcalDay*0.1),'treat');
   if(!isCat||s.walks)h+=tile('🦮','Walks',r2(s.miles)+'<small> mi</small>',s.walks?s.walks+' walk'+(s.walks>1?'s':'')+' · '+Math.round(s.mins)+' min':'no walks yet',p.walkGoal?wkPct:null,false,'walk');
   h+=tile('💩','Potty','💩 '+s.poop+' <small>·</small> 💧 '+s.pee,avg?'avg poop score '+avg+(avg>=2&&avg<=3?' ✓':''):'',null,false,'poop');
   if(isCat&&!s.walks)h+=tile('🚰','Water',s.water+'<small> refills</small>','',null,false,'water');
@@ -460,7 +463,7 @@ function ringSummary(p,s,avg){
     {k:'food',c:'#ff8a3d',bg:'#ffe2cc',r:52,v:s.food,g:p.foodOz,lab:'Food',txt:r2(s.food)+(p.foodOz?' / '+p.foodOz:'')+' oz',sub:s.meals?'dry '+r2(s.dry)+' · wet '+r2(s.wet):'no meals yet'},
     useWalk?{k:'walk',c:'#2bb3a3',bg:'#d3f0ec',r:38,v:s.miles,g:p.walkGoal,lab:'Walk',txt:r2(s.miles)+(p.walkGoal?' / '+p.walkGoal:'')+' mi',sub:s.walks?Math.round(s.mins)+' min':''}
            :{k:'water',c:'#2bb3a3',bg:'#d3f0ec',r:38,v:s.water,g:2,lab:'Water',txt:s.water+' refill'+(s.water===1?'':'s'),sub:''},
-    {k:'treat',c:'#6c8cff',bg:'#e3e8ff',r:24,v:s.treats,g:p.treatMax,lab:'Treats',txt:s.treats+(p.treatMax?' / '+p.treatMax:''),sub:s.treatKcal?Math.round(s.treatKcal)+' kcal':'',over:p.treatMax&&s.treats>p.treatMax}
+    {k:'treat',c:'#6c8cff',bg:'#e3e8ff',r:24,v:s.treats,g:p.treatMax,lab:'Treats',txt:s.treats+(p.treatMax?' / '+p.treatMax:''),sub:s.treatKcal?Math.round(s.treatKcal)+' kcal'+(p.kcalDay?' · '+Math.round(s.treatKcal/p.kcalDay*100)+'% of day':''):'',over:(p.treatMax&&s.treats>p.treatMax)||(p.kcalDay&&s.treatKcal>p.kcalDay*0.1)}
   ];
   var svg='<svg viewBox="0 0 132 132" aria-hidden="true">';
   R.forEach(function(x){var C=2*Math.PI*x.r,pct=x.g?Math.min(1,x.v/x.g):(x.v?1:0);x.C=C;x.off=C*(1-pct);
@@ -613,6 +616,7 @@ function logSheet(type,e,extra){
     var s=summary(p.id,dkey(ts));
     h='<h3>'+(p.kind==='cat'?'🐟':'🦴')+' Treats'+who+'</h3><form>'+brandFld(p.id,'treat',lt.brand,'Treat brand / name')+
       '<div class="two"><div class="fld"><label>How many</label>'+stepper('count',e.count||1,1)+'</div><div class="fld"><label>kcal each <span class="muted small">(optional)</span></label><input type="number" inputmode="decimal" name="kcal" value="'+(lt.kcal||'')+'"></div></div>'+
+      (p.kcalDay?'<p class="small muted">'+Math.round(s.treatKcal)+' of '+Math.round(p.kcalDay*0.1)+' kcal treat budget used that day.</p>':'')+
       (p.treatMax?'<p class="small muted">'+s.treats+' of '+p.treatMax+' treats given that day. Vets suggest keeping treats under 10% of daily calories.</p>':'<p class="small muted">Vets suggest keeping treats under 10% of daily calories. Set a daily treat limit in Settings.</p>')+
       timeFld(ts)+noteFld(e.note)+actions(e)+'</form>';
     openSheet(h,function(f){return{type:'treat',brand:val(f,'brand').trim(),count:Math.max(1,Math.round(num(val(f,'count')))),kcal:num(val(f,'kcal'))||0,ts:fromInput(val(f,'ts')),note:val(f,'note').trim()};});
@@ -874,6 +878,7 @@ function vHealth(p){
   if(lw){var first=ws.length>1?ws[Math.max(0,ws.length-6)]:null;h+='<p style="margin:6px 0"><b style="font-family:Baloo 2;font-size:28px">'+lw.lbs+' lb</b> <span class="muted small">'+ago(lw.ts)+(first&&first!==lw?' · '+(lw.lbs-first.lbs>=0?'+':'')+r1(lw.lbs-first.lbs)+' lb since '+new Date(first.ts).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'')+'</span></p>'+(ws.length>1?'<div class="chart">'+lineChart(ws.slice(-20).map(function(e){return{x:e.ts,y:e.lbs};}))+'</div>':'');}
   else h+='<p class="muted small">No weigh-ins yet. Weighing once a month helps spot slow changes early.</p>';
   h+='</div>';
+  h+='<div class="card"><div class="row between"><h3>🧮 Feeding guide</h3><button class="btn sm" data-act="feedCalc" data-id="'+p.id+'">'+(p.kcalDay?'Update':'Work it out')+'</button></div>'+(p.kcalDay?'<p class="small" style="margin:6px 0 0">About <b>'+p.kcalDay+' kcal a day</b>'+(p.foodOz?' · food <b>'+p.foodOz+' oz</b>':'')+' · treats up to <b>'+Math.round(p.kcalDay*0.1)+' kcal</b></p>':'<p class="small muted" style="margin:6px 0 0">How much should '+esc(p.name)+' eat? Walky works it out from '+esc(p.name)+'’s weight and the calories on the food bag.</p>')+'</div>';
   h+='<div class="card"><div class="row between"><h3>💊 Meds & preventives</h3><button class="btn sm" data-act="medEdit">＋ Add</button></div>';
   var meds=p.meds||[];
   h+=meds.length?'<ul class="tl">'+meds.map(function(m){var st=medStatus(p,m);var s=!st.last?'<span class="flag">not logged yet</span>':st.due<0?'<span class="flag">overdue '+(-st.due)+'d</span>':st.due===0?'<span class="flag">due today</span>':'<span class="flag ok">next in '+st.due+'d</span>';
@@ -995,7 +1000,7 @@ function petSheet(id){
     '<div class="fld"><span class="lab">Picture</span>'+chips('emoji',DOG_EMOJI.concat(CAT_EMOJI).map(function(e){return[e,e];}),x.emoji)+'</div>'+
     '<div class="two"><div class="fld"><label>Breed</label><input type="text" name="breed" value="'+esc(x.breed||'')+'"></div><div class="fld"><label>Birthday</label><input type="date" name="born" value="'+esc(x.born||'')+'"></div></div>'+
     '<h3 style="margin-top:14px;font-size:17px">Daily goals <span class="muted small">(optional)</span></h3>'+
-    '<div class="fld"><label>Food per day</label>'+stepper('foodOz',x.foodOz||'',0.5,'oz')+'<div class="hint">Use the amount your vet or the food bag recommends.</div></div>'+
+    '<div class="fld"><label>Food per day</label>'+stepper('foodOz',x.foodOz||'',0.5,'oz')+'<div class="hint">Use the amount your vet or the food bag recommends.</div>'+(isNew?'':'<button type="button" class="btn sm alt" style="margin-top:8px" data-act="feedCalc" data-id="'+x.id+'">🧮 Work it out for me</button>')+'</div>'+
     '<div class="two"><div class="fld"><label>Treat limit</label>'+stepper('treatMax',x.treatMax||'',1)+'</div><div class="fld"><label>Walk goal (mi)</label>'+stepper('walkGoal',x.walkGoal||'',0.5,'mi')+'</div></div>'+
     '<div class="actions">'+(isNew?'<button type="button" class="btn alt" data-act="close">Cancel</button>':'<button type="button" class="btn red" data-act="petDel" data-id="'+x.id+'">Remove</button>')+'<button class="btn">Save</button></div></form>';
   openSheet(h,function(f){
@@ -1005,6 +1010,69 @@ function petSheet(id){
     o.foodOz=num(val(f,'foodOz'))||0;o.treatMax=Math.round(num(val(f,'treatMax')))||0;o.walkGoal=num(val(f,'walkGoal'))||0;o.mod=Date.now();
     if(isNew){S.pets.push(o);S.ui.pet=o.id;}save();return false;
   });
+}
+
+/* ---------- Feeding guide ----------
+   Daily calories = 70 × kg^0.75 (resting energy) × a life-stage factor, the usual vet rule of thumb.
+   The bag's "Calorie Content" turns calories into cups, cans and ounces. 10% is left for treats. */
+var FEED_STAGES={dog:[['fixed','Adult · spayed/neutered',1.6],['intact','Adult · not fixed',1.8],['calm','Senior or couch potato',1.4],['lose','Needs to lose weight',1.0],['active','Very active',2.0],['vet','Puppy, pregnant or vet diet',0]],
+  cat:[['fixed','Adult · spayed/neutered',1.2],['intact','Adult · not fixed',1.4],['calm','Senior or lounger',1.0],['lose','Needs to lose weight',0.8],['vet','Kitten, pregnant or vet diet',0]]};
+function lastOf(pid,type){return S.entries.filter(function(x){return x.pet===pid&&x.type===type;}).sort(function(a,b){return b.ts-a.ts;})[0];}
+function cupTxt(c){var w=Math.floor(c),f=Math.round((c-w)*8);if(f===8){w++;f=0;}var fr=['','⅛','¼','⅜','½','⅝','¾','⅞'][f];return (w||!fr?String(w):'')+fr;}
+function feedVals(f){var o={};['lbs','stage','foodType','kcalCup','kcalKg','kcalCan','canOz','wetPct','meals'].forEach(function(k){o[k]=val(f,k);});return o;}
+function feedCalc(p,v){
+  var st=null,r={need:[]};FEED_STAGES[p.kind==='cat'?'cat':'dog'].forEach(function(x){if(x[0]===v.stage)st=x;});
+  if(!st)return r;if(!st[2]){r.vet=true;return r;}
+  var lbs=num(v.lbs),ft=v.foodType||'dry',wp=ft==='wet'?1:ft==='dry'?0:(num(v.wetPct)||50)/100;
+  if(!(lbs>0))r.need.push('the weight');
+  if(wp<1&&!(num(v.kcalCup)>0))r.need.push('kcal per cup');
+  if(wp>0&&!(num(v.kcalCan)>0&&num(v.canOz)>0))r.need.push('kcal per can and the can size');
+  if(r.need.length)return r;
+  r.day=70*Math.pow(lbs/2.20462,0.75)*st[2];r.treat=r.day*0.1;var food=r.day*0.9;
+  r.cups=0;r.dryOz=0;r.cans=0;r.wetOz=0;
+  if(wp<1){var kc=num(v.kcalCup),kk=num(v.kcalKg),opc=kk>0?kc/kk*1000/28.3495:3.75;r.approx=!(kk>0);r.cups=food*(1-wp)/kc;r.dryOz=r.cups*opc;r.odd=kc>1000||kc<120||(kk>0&&(opc<2||opc>7));}
+  if(wp>0){var kpo=num(v.kcalCan)/num(v.canOz);r.wetOz=food*wp/kpo;r.cans=r.wetOz/num(v.canOz);if(kpo<10||kpo>80)r.odd=true;}
+  r.oz=r.dryOz+r.wetOz;return r;
+}
+function feedOut(p,r,v){
+  if(r.vet)return '<div class="feedres warn">🩺 Growing, pregnant and sick pets need a feeding plan from your vet, so Walky won’t guess here.</div>';
+  if(r.need.length)return '<div class="feedres"><span class="muted">Add '+r.need.join(' and ')+' to see '+esc(p.name)+'’s amount.</span></div>';
+  var meals=Math.max(1,Math.round(num(v.meals))||2),lt=lastOf(p.id,'treat'),tk=lt&&num(lt.kcal);
+  var h='<div class="feedres"><div class="big">About '+Math.round(r.day)+' kcal a day</div><div class="small muted">Roughly '+Math.round(r.day*0.9)+'–'+Math.round(r.day*1.1)+' kcal. Every pet burns a little differently.</div><ul>';
+  if(r.cups)h+='<li>🥣 <b>'+cupTxt(r.cups)+' cup'+(r.cups>1.06?'s':'')+' dry</b> a day ≈ '+r2(r.dryOz)+' oz'+(r.approx?' <span class="muted small">(rough: add kcal per kg for exact oz)</span>':'')+'</li>';
+  if(r.cans)h+='<li>🥫 <b>'+r1(r.cans)+' can'+(r.cans>1.05?'s':'')+' wet</b> a day ≈ '+r2(r.wetOz)+' oz</li>';
+  if(meals>1)h+='<li>🍽️ '+meals+' meals: '+(r.cups?cupTxt(r.cups/meals)+' cup dry':'')+(r.cups&&r.cans?' + ':'')+(r.cans?r1(r.cans/meals)+' can wet':'')+' each</li>';
+  h+='<li>'+(p.kind==='cat'?'🐟':'🦴')+' <b>Treats up to '+Math.round(Math.round(r.day)*0.1)+' kcal</b> a day'+(tk?' ≈ '+Math.max(0,Math.floor(r.treat/tk))+' × '+esc(lt.brand||'your usual treat')+' ('+tk+' kcal each)':'')+'</li></ul>';
+  if(v.stage==='lose')h+='<p class="small">For weight loss, ask your vet for a target weight and use that instead of today’s weight.</p>';
+  if(r.odd)h+='<p class="small" style="color:var(--bad)">⚠️ Those calories look unusual. Dry food is usually 250–600 kcal per cup, and a 13 oz can is usually 300–550 kcal. Check the numbers on the label.</p>';
+  return h+'</div>';
+}
+function updFeed(){var f=$('#feedform');if(!f)return;var p=petById(f.dataset.pid);if(!p)return;var v=feedVals(f);$('#feedout').innerHTML=feedOut(p,feedCalc(p,v),v);}
+function feedSheet(pid){
+  var p=petById(pid)||pet();if(!p)return;var v=p.feed||{},lw=lastOf(p.id,'weight'),lf=lastOf(p.id,'food');
+  var kind=p.kind==='cat'?'cat':'dog',ft=v.foodType||(lf&&lf.foodType)||(kind==='cat'?'wet':'dry');
+  function nf(n,ph,unit){return '<input type="number" inputmode="decimal" step="any" min="0" name="'+n+'" value="'+(v[n]||'')+'" placeholder="'+ph+'">';}
+  var h='<h3>🧮 Feeding guide · '+esc(p.name)+'</h3><form id="feedform">'+
+    '<div class="fld"><label>Weight</label>'+stepper('lbs',v.lbs||(lw?lw.lbs:''),1,'lb')+(lw?'<div class="hint">From the last weigh-in, '+ago(lw.ts)+'.</div>':'')+'</div>'+
+    '<div class="fld"><span class="lab">Which fits best?</span>'+chips('stage',FEED_STAGES[kind].map(function(x){return[x[0],x[1]];}),v.stage||'fixed')+'</div>'+
+    '<div class="fld"><span class="lab">Food</span>'+chips('foodType',[['dry','Dry'],['wet','Wet'],['mixed','Dry + wet']],ft)+'</div>'+
+    '<p class="small muted" style="margin:-4px 0 8px">Find these under <b>Calorie Content</b> on the bag or can.</p>'+
+    '<div class="two dryonly"><div class="fld"><label>kcal per cup</label>'+nf('kcalCup','e.g. 380')+'</div><div class="fld"><label>kcal per kg <span class="muted small">(optional)</span></label>'+nf('kcalKg','e.g. 3600')+'</div></div>'+
+    '<div class="two wetonly"><div class="fld"><label>kcal per can</label>'+nf('kcalCan','e.g. 400')+'</div><div class="fld"><label>Can size (oz)</label>'+nf('canOz','e.g. 13')+'</div></div>'+
+    '<div class="fld mixonly"><span class="lab">How much of it is wet?</span>'+chips('wetPct',[['25','A quarter'],['50','Half'],['75','Three quarters']],v.wetPct||'50')+'</div>'+
+    '<div class="fld"><span class="lab">Meals a day</span>'+chips('meals',[['1','1'],['2','2'],['3','3']],String(v.meals||2))+'</div>'+
+    '<div id="feedout"></div>'+
+    '<p class="small muted">A starting point from the bag’s calories and the usual vet formula. Weigh '+esc(p.name)+' once a month: if the weight creeps up, feed about 10% less. Your vet knows best.</p>'+
+    '<div class="actions"><button type="button" class="btn alt" data-act="close">Cancel</button><button class="btn">Use as daily goal</button></div></form>';
+  openSheet(h,function(f){
+    var v=feedVals(f),r=feedCalc(p,v);
+    if(r.vet){toast('Ask your vet how much '+p.name+' should eat');return null;}
+    if(!r.day){toast('Add '+r.need.join(' and ')+' first');return null;}
+    var lt=lastOf(p.id,'treat'),tk=lt&&num(lt.kcal);
+    p.feed=v;p.kcalDay=Math.round(r.day);p.foodOz=r1(r.oz);if(tk)p.treatMax=Math.max(1,Math.floor(r.treat/tk));p.mod=Date.now();save();
+    toast('Saved: '+p.foodOz+' oz of food a day'+(tk?' · up to '+p.treatMax+' treats':''));return false;
+  },{ft:ft,pid:p.id});
+  updFeed();
 }
 
 /* ---------- backup / merge ---------- */
@@ -1055,10 +1123,11 @@ document.addEventListener('click',function(ev){
   else if(a==='custDel'){if(lastTap!==a+id){lastTap=a+id;el.textContent='Tap again to remove (past entries stay)';return;}S.custom=S.custom.filter(function(x){return x.id!==id;});S.dead[id]=Date.now();save();closeSheet();render();}
   else if(a==='look'){S.look[el.dataset.k]=el.dataset.v;save();render();}
   else if(a==='wmode'){ui.walkForce=ui.walkForce==null?!outdoorNow():!ui.walkForce;render();}
-  else if(a==='step'){var f=el.closest('form'),inp=f.elements[el.dataset.n];inp.value=Math.max(0,r2(num(inp.value)+num(el.dataset.d)));}
+  else if(a==='step'){var f=el.closest('form'),inp=f.elements[el.dataset.n];inp.value=Math.max(0,r2(num(inp.value)+num(el.dataset.d)));if(f.id==='feedform')updFeed();}
   else if(a==='fill'){ev.preventDefault();el.closest('form').elements[el.dataset.n].value=el.dataset.v;}
   else if(a==='delEntry'){if(lastTap!==a+id){lastTap=a+id;el.textContent='Tap to confirm';return;}var de=find(S.entries,'id',id);delEntry(id);closeSheet();render();toast('Deleted','Undo',function(){delete S.dead[id];S.entries.push(de);save();render();});}
   else if(a==='petEdit')petSheet(id);
+  else if(a==='feedCalc'){closeSheet();setTimeout(function(){feedSheet(id);},0);}
   else if(a==='petDel'){if(lastTap!==a+id){lastTap=a+id;el.textContent='Tap again: removes all of this pet’s entries';return;}S.pets=S.pets.filter(function(x){return x.id!==id;});S.entries.filter(function(e){return e.pet===id;}).forEach(function(e){S.dead[e.id]=Date.now();});S.entries=S.entries.filter(function(e){return e.pet!==id;});S.ui.pet=S.pets[0]&&S.pets[0].id;save();closeSheet();render();}
   else if(a==='medEdit')medSheet(id);
   else if(a==='medDel'){var p=pet();p.meds=p.meds.filter(function(m){return m.id!==id;});p.mod=Date.now();save();closeSheet();render();}
@@ -1090,7 +1159,9 @@ document.addEventListener('change',function(ev){
   if(ev.target.name==='kind'&&(ev.target.value==='dog'||ev.target.value==='cat')){var em=f.querySelector('[name=emoji][value="'+(ev.target.value==='cat'?'🐱':'🐶')+'"]');if(em)em.checked=true;}
   if(ev.target.name==='color')colorHint();
   if(ev.target.name==='score')scoreHint();
+  if(f.id==='feedform')updFeed();
 });
+document.addEventListener('input',function(ev){var f=ev.target.form;if(f&&f.id==='feedform')updFeed();});
 // iOS spends Return on accepting a datalist suggestion and never submits, so Return in a sheet field saves directly.
 document.addEventListener('keydown',function(ev){var t=ev.target;if(ev.key!=='Enter'||ev.isComposing||t.tagName!=='INPUT'||!t.form||!t.closest('#sheet'))return;ev.preventDefault();var f=t.form;if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));});
 document.addEventListener('submit',function(ev){
