@@ -1,7 +1,7 @@
 // Keeps Walky working without internet (handy on walks).
 // Pages are fetched fresh when online and fall back to the saved copy when offline.
 // Pet data never goes through here: it stays in the phone's local storage.
-const CACHE = 'walky-v10';
+const CACHE = 'walky-v11';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
