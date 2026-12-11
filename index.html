@@ -32,6 +32,12 @@ header{position:sticky;top:0;z-index:20;background:rgba(255,246,234,.94);-webkit
 .pchip.on{background:var(--accent);color:#fff}
 .pchip.on .av{background:rgba(255,255,255,.25)}
 .pchip.add{padding:6px 14px;color:var(--mute)}
+.pchip .ck{font-size:13px;font-weight:900;opacity:.85;margin-left:-2px}.pchip:not(.on) .ck{opacity:.35}
+.mini .mh{display:flex;align-items:center;gap:8px;font:800 19px/1.1 "Baloo 2",sans-serif}.mini .mh .av{font-size:26px}
+.minis{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}.minis>div{background:var(--soft);border-radius:12px;padding:8px 8px 7px;min-width:0}
+.minis b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.minis span{display:block;font-size:11.5px;color:var(--mute);font-weight:700}.minis .meter{margin-top:5px}
+.medrow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 12px;margin:8px 0;box-shadow:var(--shadow)}.medrow .av{font-size:24px}.medrow .grow{flex:1;min-width:0}.medrow .done{color:#2bb3a3;font-weight:800}
+.whose{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 main{padding-top:6px}
 body.fab-on main{padding-bottom:72px} /* room to scroll the last entry clear of the floating ＋ */
 .card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:14px;margin:10px 0}
@@ -347,6 +353,10 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast(
 var ui={tab:S.ui.tab||'today',day:today(),range:7};
 function pet(){return find(S.pets,'id',S.ui.pet)||S.pets[0]||null;}
 function petById(id){return find(S.pets,'id',id);}
+// Several pets can be picked at once on Today; logging then goes to all of them (or asks whose).
+function selIds(){var a=(S.ui.sel||[]).filter(function(id){return petById(id);}),p=pet();if(!a.length&&p)a=[p.id];return a;}
+function multiOn(){return ui.tab==='today'&&selIds().length>1;}
+function names(ids){var n=ids.map(function(id){return petById(id).name;});return n.length<2?n.join(''):n.slice(0,-1).join(', ')+' & '+n[n.length-1];}
 function addEntry(e){e.id=e.id||uid();e.ts=e.ts||Date.now();e.mod=Date.now();e.by=S.device;S.entries.push(e);save();return e;}
 function delEntry(id){S.entries=S.entries.filter(function(e){return e.id!==id;});S.dead[id]=Date.now();save();}
 function entriesFor(pid,day){return S.entries.filter(function(e){return e.pet===pid&&(!day||dkey(e.ts)===day);}).sort(function(a,b){return a.ts-b.ts;});}
@@ -401,12 +411,13 @@ function render(){
 }
 function renderPets(){
   var p=pet();
-  $('#pets').innerHTML=S.pets.map(function(x){return '<button class="pchip'+(p&&x.id===p.id?' on':'')+'" data-act="pick" data-id="'+x.id+'"><span class="av">'+esc(x.emoji)+'</span>'+esc(x.name)+'</button>';}).join('')+
+  var many=ui.tab==='today'&&S.pets.length>1,sel=selIds();
+  $('#pets').innerHTML=S.pets.map(function(x){var on=many?sel.indexOf(x.id)>=0:p&&x.id===p.id;return '<button class="pchip'+(on?' on':'')+'" data-act="pick" data-id="'+x.id+'" aria-pressed="'+!!on+'"><span class="av">'+esc(x.emoji)+'</span>'+esc(x.name)+(many?'<span class="ck">'+(on?'✓':'＋')+'</span>':'')+'</button>';}).join('')+
     '<button class="pchip add" data-act="petEdit">＋ Pet</button>';
   $('#tag').textContent=p?(p.kind==='cat'?'Cat':'Dog')+' log':'';
   // Pet hero card: the selected pet, shown big under the chips
   var hero=$('#hero');
-  if(!p||ui.tab==='settings'||ui.tab==='walk'&&W){hero.innerHTML='';return;}
+  if(!p||ui.tab==='settings'||ui.tab==='walk'&&W||multiOn()){hero.innerHTML='';heroFor=null;return;}
   var ws=S.entries.filter(function(e){return e.pet===p.id&&e.type==='weight';}).sort(function(a,b){return b.ts-a.ts;})[0];
   var bits=[p.breed?esc(p.breed):(p.kind==='cat'?'Cat':'Dog'),age(p.born),ws?ws.lbs+' lb':''].filter(Boolean).join(' · ');
   var key=p.id;
@@ -424,7 +435,36 @@ function welcome(){
 }
 
 /* Today */
+function dayNav(day){return '<div class="daynav"><button class="iconbtn" data-act="day" data-d="-1">‹</button><b>'+dayLabel(day)+'</b><button class="iconbtn" data-act="day" data-d="1"'+(day>=today()?' disabled':'')+'>›</button></div>';}
+function miniStat(lab,big,pct,over){return '<div><span>'+lab+'</span><b>'+big+'</b>'+(pct!=null?'<div class="meter"><i class="'+(over?'over':'')+'" style="width:'+Math.min(100,pct)+'%"></i></div>':'')+'</div>';}
+// Today with several pets picked: a small card per pet, one set of log buttons, one combined log.
+function vTodayMulti(){
+  var day=ui.day,ids=selIds(),pets=ids.map(petById),h=homeTip()+dayNav(day);
+  pets.forEach(function(p){h+=dueAlerts(p,day);});
+  pets.forEach(function(p){var s=summary(p.id,day),isCat=p.kind==='cat',useWalk=!isCat||s.walks||p.walkGoal;
+    h+='<div class="card mini'+(s.flags.length?' alert':'')+'"><div class="mh"><span class="av">'+esc(p.emoji)+'</span>'+esc(p.name)+'</div>'+
+      (s.flags.length?'<p class="small" style="margin:6px 0 0">'+uniq(s.flags).map(esc).join(' · ')+'</p>':'')+
+      '<div class="minis">'+miniStat('🍽️ Food oz',r2(s.food)+(p.foodOz?'/'+p.foodOz:''),p.foodOz?s.food/p.foodOz*100:null)+
+      miniStat((isCat?'🐟':'🦴')+' Treats',s.treats+(p.treatMax?'/'+p.treatMax:''),p.treatMax?s.treats/p.treatMax*100:null,(p.treatMax&&s.treats>p.treatMax)||(p.kcalDay&&s.treatKcal>p.kcalDay*0.1))+
+      (useWalk?miniStat('🦮 Walk mi',r2(s.miles)+(p.walkGoal?'/'+p.walkGoal:''),p.walkGoal?s.miles/p.walkGoal*100:null):miniStat('🚰 Water',s.water+' refill'+(s.water===1?'':'s'),null))+
+      miniStat('Potty','💩'+s.poop+' 💧'+s.pee,null)+'</div></div>';});
+  var dog=find(pets,'kind','dog')||pets[0];
+  h+='<h2>Log it · '+esc(names(ids))+'</h2><div class="quick">';
+  quickList(dog).forEach(function(x){h+='<button class="qbtn" data-act="log" data-type="'+x[0]+'"><span class="e">'+x[1]+'</span>'+x[2]+'</button>';});
+  h+='</div>';
+  var list=[];ids.forEach(function(id){list=list.concat(entriesFor(id,day));});
+  list.sort(function(a,b){return b.ts-a.ts;});
+  h+='<h2>'+(day===today()?'Today’s':dayLabel(day)+'’s')+' log</h2>';
+  ui.petTag=true;
+  if(!list.length)h+='<div class="card"><p class="muted" style="margin:4px 0">Nothing logged yet. Tap a button above, or ＋ for your own activities.</p></div>';
+  else if(S.look.log==='parts')h+=partsLog(list);
+  else h+='<div class="card"><ul class="vt">'+timeline(list,day)+'</ul></div>';
+  ui.petTag=false;
+  h+='<p class="small muted" style="text-align:center">Tap an entry to edit it. Tap a pet at the top to add or remove it.</p>';
+  return h;
+}
 function vToday(p){
+  if(multiOn())return vTodayMulti();
   var day=ui.day,s=summary(p.id,day),isCat=p.kind==='cat';
   var foodPct=p.foodOz?Math.min(100,s.food/p.foodOz*100):0;
   var trPct=p.treatMax?Math.min(100,s.treats/p.treatMax*100):0;
@@ -490,7 +530,7 @@ function timeline(list,day){
   list.slice().reverse().forEach(function(e){if(e.type==='potty'&&e.kind==='pee')lastPee=e.ts;});
   if(day===today()&&lastPee&&Date.now()-lastPee>6*36e5)out.push('<li class="gap">⏰ No pee logged for '+Math.floor((Date.now()-lastPee)/36e5)+' hours</li>');
   list.forEach(function(e){var x=describe(e),fl=flagsOf(e);var c=e.type==='potty'?(e.kind==='poop'?'#8a5a33':'#e0b62a'):(TYPE_COLOR[e.type]||'#ccc');
-    out.push('<li data-act="edit" data-id="'+e.id+'" style="--c:'+c+'"><div class="t">'+hm(e.ts)+'</div><b>'+icon(e)+' '+x.t+(fl.length?'<span class="flag">check</span>':'')+'</b><span class="small muted">'+x.d+'</span></li>');});
+    out.push('<li data-act="edit" data-id="'+e.id+'" style="--c:'+c+'"><div class="t">'+hm(e.ts)+'</div><b>'+(ui.petTag&&petById(e.pet)?esc(petById(e.pet).emoji)+' ':'')+icon(e)+' '+x.t+(fl.length?'<span class="flag">check</span>':'')+'</b><span class="small muted">'+x.d+'</span></li>');});
   return out.join('');
 }
 // Option C: bubbles grouped into morning, afternoon, evening and night
@@ -499,7 +539,7 @@ function partsLog(list){
   parts.forEach(function(pt){
     var items=list.filter(function(e){var hr=new Date(e.ts).getHours();if(hr<5)hr+=24;return hr>=pt[1]&&hr<pt[2];}).reverse();
     if(!items.length)return;
-    h+='<div class="part"><h4>'+pt[0]+'</h4><div class="card">'+items.map(function(e){return '<button class="bub'+(flagsOf(e).length?' bad':'')+'" data-act="edit" data-id="'+e.id+'">'+icon(e)+' '+bubText(e)+'</button>';}).join('')+'</div></div>';});
+    h+='<div class="part"><h4>'+pt[0]+'</h4><div class="card">'+items.map(function(e){return '<button class="bub'+(flagsOf(e).length?' bad':'')+'" data-act="edit" data-id="'+e.id+'">'+(ui.petTag&&petById(e.pet)?esc(petById(e.pet).emoji):'')+icon(e)+' '+bubText(e)+'</button>';}).join('')+'</div></div>';});
   return h;
 }
 function bubText(e){
@@ -548,9 +588,9 @@ function tlItem(e){
 function dueAlerts(p,day){
   if(day!==today())return '';
   var out=[];
-  (p.meds||[]).forEach(function(m){var st=medStatus(p,m);if(st.due<=0)out.push('<div class="row between"><span>💊 <b>'+esc(m.name)+'</b> <span class="small muted">'+(st.last?(st.due<0?'overdue '+(-st.due)+' day'+(st.due<-1?'s':''):'due today'):'not logged yet')+'</span></span><button class="btn sm teal" data-act="giveMed" data-id="'+m.id+'">Given ✓</button></div>');});
+  (p.meds||[]).forEach(function(m){var st=medStatus(p,m);if(st.due<=0)out.push('<div class="row between"><span>💊 <b>'+esc(m.name)+'</b> <span class="small muted">'+(st.last?(st.due<0?'overdue '+(-st.due)+' day'+(st.due<-1?'s':''):'due today'):'not logged yet')+'</span></span><button class="btn sm teal" data-act="giveMed" data-id="'+m.id+'" data-pet="'+p.id+'">Given ✓</button></div>');});
   S.entries.filter(function(e){return e.pet===p.id&&e.type==='vet'&&e.next;}).forEach(function(e){var dd=daysBetween(today(),e.next);if(dd>=0&&dd<=14&&!vetLater(p,e))out.push('<div class="row between"><span>🏥 <b>'+esc(e.reason||'Vet')+'</b> <span class="small muted">'+(dd===0?'today':'in '+dd+' days')+'</span></span></div>');});
-  return out.length?'<div class="card alert warn"><b>Due</b>'+out.map(function(x){return '<p>'+x+'</p>';}).join('')+'</div>':'';
+  return out.length?'<div class="card alert warn"><b>Due'+(multiOn()?' · '+esc(p.emoji)+' '+esc(p.name):'')+'</b>'+out.map(function(x){return '<p>'+x+'</p>';}).join('')+'</div>':'';
 }
 function vetLater(p,e){return S.entries.some(function(x){return x.pet===p.id&&x.type==='vet'&&x.reason===e.reason&&x.ts>e.ts;});}
 function daysBetween(a,b){var pa=a.split('-'),pb=b.split('-');return Math.round((new Date(+pb[0],+pb[1]-1,+pb[2])-new Date(+pa[0],+pa[1]-1,+pa[2]))/864e5);}
@@ -566,7 +606,7 @@ var sheetSave=null;
 function openSheet(html,onSave,ds){
   var sh=$('#sheet');sh.innerHTML='<div class="grab"></div>'+html;
   var f=$('form',sh);if(f&&ds)Object.keys(ds).forEach(function(k){f.dataset[k]=ds[k];});
-  noAutofill(sh);sheetSave=onSave;$('#scrim').classList.add('on');document.documentElement.classList.add('locked');sh.scrollTop=0;
+  noAutofill(sh);sheetSave=onSave;sheetPets=null;$('#scrim').classList.add('on');document.documentElement.classList.add('locked');sh.scrollTop=0;
 }
 // Safari offers 'AutoFill Contact' on forms that look like a contact card and ignores autocomplete=off.
 // It skips fields it takes for search boxes, so each text field gets a 'search' id.
@@ -592,10 +632,10 @@ function brandFld(pid,type,v,lbl){
     (r.length?'<div class="chips" style="margin-top:7px">'+r.map(function(b){return '<button type="button" class="chip" data-act="fill" data-n="brand" data-v="'+esc(b)+'"><span>'+esc(b)+'</span></button>';}).join('')+'</div>':'')+'</div>';
 }
 
-function logSheet(type,e,extra){
-  var p=e?petById(e.pet):(extra&&extra.pet?petById(extra.pet):pet());if(!p)return;
+function logSheet(type,e,extra,many){
+  var p=e?petById(e.pet):(extra&&extra.pet?petById(extra.pet):many?petById(many[0]):pet());if(!p)return;
   e=e||{};var ts=e.ts||defTs(),isNew=!e.id,h='',ds={};
-  var who=' for '+esc(p.name);
+  var who=many&&many.length>1?' for '+esc(names(many))+' <span class="small muted">(each)</span>':' for '+esc(p.name);
   if(type==='food'){
     var last=isNew?S.entries.filter(function(x){return x.pet===p.id&&x.type==='food';}).sort(function(a,b){return b.ts-a.ts;})[0]:null;
     var src=isNew?(last||{}):e, ft=src.foodType||'dry';
@@ -684,7 +724,7 @@ function logSheet(type,e,extra){
       timeFld(ts)+noteFld(e.note)+actions(e)+'</form>';
     openSheet(h,function(f){return{type:'custom',actId:act.id||e.actId||'',name:act.name,emoji:act.emoji,mins:act.mins?num(val(f,'mins'))||0:0,ts:fromInput(val(f,'ts')),note:val(f,'note').trim()};});
   }
-  sheetEntry=e.id?e:null;sheetPet=p.id;
+  sheetEntry=e.id?e:null;sheetPet=p.id;sheetPets=isNew&&many&&many.length>1?many.slice():null;
   colorHint();scoreHint();
 }
 // Simple drawn shapes for the 1–7 poop scale (picture tiles)
@@ -700,9 +740,42 @@ function scoreHint(){var f=$('#sheet form'),h=$('#pscore');if(!f||!h)return;var 
 
 /* ---------- floating ＋ : everything, plus your own activities ---------- */
 var CUSTOM_EMOJI=['🪥','✂️','🛁','🎾','🧸','🎓','🐾','💆','🏊','🚗','🧹','⭐'];
+// Things that belong to one pet ask "whose?" when several are picked; the rest are logged for each of them.
+var SHARED=['food','treat','water','note','custom'];
+function logIds(){return ui.tab==='today'?selIds():(pet()?[pet().id]:[]);}
+function startLog(type,extra){
+  var ids=logIds(),x=extra||{};
+  if(type==='litter'){type='poop';x.where='litter';}
+  if(type==='walk'){logSheet('walk');return;}
+  var go=function(){
+    if(ids.length>1&&SHARED.indexOf(type)<0){whoseSheet(type,x,ids);return;}
+    logSheet(type,null,x,ids.length>1?ids:null);
+  };
+  if(type==='med')go();else guard(ids,go);
+}
+var WHOSE_LAB={poop:'💩 Poop',pee:'💧 Pee',med:'💊 Meds',symptom:'🤒 Symptom',weight:'⚖️ Weight',vet:'🏥 Vet visit'};
+function whoseSheet(type,x,ids){
+  openSheet('<h3>'+(WHOSE_LAB[type]||'Log')+' · whose?</h3><div class="whose">'+ids.map(function(id){var q=petById(id);return '<button class="qbtn" data-act="whose" data-id="'+id+'" data-type="'+type+'" data-where="'+esc(x.where||'')+'"><span class="e">'+esc(q.emoji)+'</span>'+esc(q.name)+'</button>';}).join('')+'</div>',null);
+}
+/* Meds pop-up: when Walky opens, and before logging, if a picked pet has meds due. */
+var medsThen=null,medsIds=[],medsGiven=[];
+function dueMeds(ids){var out=[];ids.forEach(function(pid){var q=petById(pid);if(!q)return;(q.meds||[]).forEach(function(m){if(medStatus(q,m).due<=0)out.push({p:q,m:m});});});return out;}
+function guard(ids,fn){
+  if(!dueMeds(ids).length||(ui.medSnooze||0)>Date.now()){fn();return;}
+  medsThen=fn;medsIds=ids;medsGiven=[];medsSheet();
+}
+function medsPrompt(){var all=S.pets.map(function(q){return q.id;});if(W||!all.length||!dueMeds(all).length||$('#scrim').classList.contains('on'))return;medsThen=null;medsIds=all;medsGiven=[];medsSheet();}
+function medsSheet(){
+  var due=dueMeds(medsIds);
+  var row=function(x,done){var st=medStatus(x.p,x.m);return '<div class="medrow"><span class="av">'+esc(x.p.emoji)+'</span><span class="grow"><b>'+esc(x.m.name)+'</b><br><span class="small muted">'+esc(x.p.name)+(done?'':' · '+(st.last?(st.due<0?'overdue '+(-st.due)+' day'+(st.due<-1?'s':''):'due today'):'not logged yet'))+'</span></span>'+
+    (done?'<span class="done">Given ✓</span>':'<button class="btn sm teal" data-act="medGive" data-id="'+x.m.id+'" data-pet="'+x.p.id+'">Log it</button>')+'</div>';};
+  var h='<h3>💊 Meds due</h3><p class="small muted" style="margin-top:-4px">Log them now so nobody gives a double dose.</p>'+due.map(function(x){return row(x,false);}).join('')+medsGiven.map(function(x){return row(x,true);}).join('')+
+    '<div class="actions"><button type="button" class="btn '+(due.length?'alt':'')+' block" data-act="medsGo">'+(due.length?'Remind me later':medsThen?'Continue':'Done')+'</button></div>';
+  openSheet(h,null);
+}
 function fabSheet(){
-  var p=pet();if(!p)return;
-  var h='<h3>Log for '+esc(p.name)+'</h3><div class="custgrid">'+quickList(p).map(function(x){return '<button class="qbtn" data-act="fablog" data-type="'+x[0]+'"><span class="e">'+x[1]+'</span>'+x[2]+'</button>';}).join('')+
+  var p=pet();if(!p)return;var ids=logIds();
+  var h='<h3>Log for '+esc(ids.length>1?names(ids):p.name)+'</h3><div class="custgrid">'+quickList(p).map(function(x){return '<button class="qbtn" data-act="fablog" data-type="'+x[0]+'"><span class="e">'+x[1]+'</span>'+x[2]+'</button>';}).join('')+
     '<button class="qbtn" data-act="fablog" data-type="weight"><span class="e">⚖️</span>Weight</button><button class="qbtn" data-act="fablog" data-type="vet"><span class="e">🏥</span>Vet</button><button class="qbtn" data-act="fablog" data-type="note"><span class="e">📝</span>Note</button></div>'+
     '<h3 style="margin-top:16px;font-size:18px">Your activities</h3><p class="small muted" style="margin:0 0 8px">Make your own, like brushing teeth, grooming, play time or training. Press and hold one to edit it.</p><div class="custgrid">'+
     S.custom.map(function(a){return '<button class="qbtn" data-act="custlog" data-id="'+a.id+'"><span class="e">'+esc(a.emoji)+'</span>'+esc(a.name)+'</button>';}).join('')+
@@ -720,7 +793,7 @@ function custSheet(id){
     if(isNew){a={id:uid()};S.custom.push(a);}a.name=n;a.emoji=val(f,'emoji')||'⭐';a.mins=!!f.elements.mins.checked;a.mod=Date.now();save();
     if(isNew){setTimeout(function(){logSheet('custom',null,{act:a.id});},0);}return false;});
 }
-var sheetEntry=null,sheetPet=null;
+var sheetEntry=null,sheetPet=null,sheetPets=null;
 function colorHint(){var f=$('#sheet form'),h=$('#colorhint');if(!f||!h)return;var c=label(POOP_COLOR,val(f,'color'));h.textContent=c?c[3]:'';}
 
 /* ---------- walk tracker (GPS) ---------- */
@@ -858,7 +931,7 @@ function vWalk(p){
     setTimeout(updWalk,0);
     return h;
   }
-  var dogs=S.pets.filter(function(x){return x.kind!=='cat';});var pre=(p.kind!=='cat'?[p.id]:[]);
+  var dogs=S.pets.filter(function(x){return x.kind!=='cat';});var pre=selIds().filter(function(id){return petById(id).kind!=='cat';});if(!pre.length)pre=(p.kind!=='cat'?[p.id]:[]);
   var h2='<div class="card walkbig"><div style="font-size:64px">🦮</div><h2 style="margin-top:0">Start a walk</h2><p class="muted small">Tracks time and distance with your phone’s GPS. Tap Poop or Pee during the walk to log them on the spot.</p>'+
     '<form id="wform"><div class="chips" style="justify-content:center;margin:12px 0">'+S.pets.map(function(x){return '<label class="chip"><input type="checkbox" name="wp" value="'+x.id+'"'+(pre.indexOf(x.id)>=0||(!pre.length&&x.id===p.id)?' checked':'')+'><span>'+esc(x.emoji)+' '+esc(x.name)+'</span></label>';}).join('')+'</div>'+
     '<button type="button" class="btn block" data-act="wstart" style="font-size:19px;padding:16px">▶ Start walk</button></form>'+
@@ -1110,15 +1183,21 @@ document.addEventListener('click',function(ev){
   var el=ev.target.closest('[data-act],[data-tab]');if(!el)return;
   if(el.dataset.tab){ui.tab=el.dataset.tab;S.ui.tab=ui.tab;save();ui.scrollTop=true;render();return;}
   var a=el.dataset.act,id=el.dataset.id;
-  if(a==='pick'){S.ui.pet=id;save();render();}
+  if(a==='pick'){
+    if(ui.tab==='today'){var sl=selIds().slice(),si=sl.indexOf(id);if(si>=0){if(sl.length>1)sl.splice(si,1);}else sl.push(id);S.ui.sel=sl;if(si<0)S.ui.pet=id;else if(sl.indexOf(S.ui.pet)<0)S.ui.pet=sl[0];}
+    else{S.ui.pet=id;if(selIds().length<=1)S.ui.sel=[id];}
+    save();render();}
   else if(a==='day'){var nd=addDays(ui.day,+el.dataset.d);if(nd<=today()){ui.day=nd;render();}}
-  else if(a==='log'){var t=el.dataset.type;if(t==='litter')logSheet('poop',null,{where:'litter'});else logSheet(t);}
+  else if(a==='log')startLog(el.dataset.type);
+  else if(a==='whose'){var wt=el.dataset.type,ww=el.dataset.where;closeSheet();setTimeout(function(){logSheet(wt,null,ww?{pet:id,where:ww}:{pet:id});},0);}
+  else if(a==='medGive'){var mp=petById(el.dataset.pet),mm=mp&&find(mp.meds||[],'id',id);if(mm){addEntry({type:'med',pet:mp.id,medId:mm.id,name:mm.name,dose:mm.dose||''});medsGiven.push({p:mp,m:mm});medsSheet();render();}}
+  else if(a==='medsGo'){var mf=medsThen;if(mf&&dueMeds(medsIds).length)ui.medSnooze=Date.now()+30*6e4;medsThen=null;closeSheet();if(mf)setTimeout(mf,250);}
   else if(a==='edit'){var e=find(S.entries,'id',id);if(e)logSheet(e.type==='potty'?e.kind:e.type,e);}
   else if(a==='close')closeSheet();
   else if(a==='homeTipX'){S.look.hideHomeTip=true;save();render();}
-  else if(a==='fab')fabSheet();
-  else if(a==='fablog'){var ft=el.dataset.type;closeSheet();setTimeout(function(){if(ft==='litter')logSheet('poop',null,{where:'litter'});else logSheet(ft);},0);}
-  else if(a==='custlog'){if(held){held=false;return;}closeSheet();setTimeout(function(){logSheet('custom',null,{act:id});},0);}
+  else if(a==='fab')guard(logIds(),fabSheet);
+  else if(a==='fablog'){var ft=el.dataset.type;closeSheet();setTimeout(function(){ui.medSnooze=Math.max(ui.medSnooze||0,Date.now()+1000);startLog(ft);},0);}
+  else if(a==='custlog'){if(held){held=false;return;}closeSheet();setTimeout(function(){var ci=logIds();logSheet('custom',null,{act:id},ci.length>1?ci:null);},0);}
   else if(a==='custEdit'){closeSheet();setTimeout(function(){custSheet(id);},0);}
   else if(a==='custDel'){if(lastTap!==a+id){lastTap=a+id;el.textContent='Tap again to remove (past entries stay)';return;}S.custom=S.custom.filter(function(x){return x.id!==id;});S.dead[id]=Date.now();save();closeSheet();render();}
   else if(a==='look'){S.look[el.dataset.k]=el.dataset.v;save();render();}
@@ -1131,10 +1210,10 @@ document.addEventListener('click',function(ev){
   else if(a==='petDel'){if(lastTap!==a+id){lastTap=a+id;el.textContent='Tap again: removes all of this pet’s entries';return;}S.pets=S.pets.filter(function(x){return x.id!==id;});S.entries.filter(function(e){return e.pet===id;}).forEach(function(e){S.dead[e.id]=Date.now();});S.entries=S.entries.filter(function(e){return e.pet!==id;});S.ui.pet=S.pets[0]&&S.pets[0].id;save();closeSheet();render();}
   else if(a==='medEdit')medSheet(id);
   else if(a==='medDel'){var p=pet();p.meds=p.meds.filter(function(m){return m.id!==id;});p.mod=Date.now();save();closeSheet();render();}
-  else if(a==='giveMed'){var p2=pet(),m=find(p2.meds||[],'id',id);if(m){addEntry({type:'med',pet:p2.id,medId:m.id,name:m.name,dose:m.dose||''});render();toast(m.name+' logged','Undo',function(){var l=S.entries[S.entries.length-1];delEntry(l.id);render();});}}
+  else if(a==='giveMed'){var p2=petById(el.dataset.pet)||pet(),m=find(p2.meds||[],'id',id);if(m){addEntry({type:'med',pet:p2.id,medId:m.id,name:m.name,dose:m.dose||''});render();toast(m.name+' logged','Undo',function(){var l=S.entries[S.entries.length-1];delEntry(l.id);render();});}}
   else if(a==='range'){ui.range=+el.dataset.n;render();}
   else if(a==='report')report();
-  else if(a==='wstart'){var ps=vals($('#wform'),'wp');if(!ps.length){toast('Pick who’s walking');return;}startWalk(ps);}
+  else if(a==='wstart'){var ps=vals($('#wform'),'wp');if(!ps.length){toast('Pick who’s walking');return;}guard(ps,function(){startWalk(ps);});}
   else if(a==='wawake'){keepAwake();setTimeout(function(){if(!awakeOn())toast('iPhone won’t keep the screen on for Walky. Settings → Display & Brightness → Auto-Lock → Never during the walk.');updWalk();},600);}
   else if(a==='wpause'){if(W.paused){W.paused=false;W.runFrom=Date.now();keepAwake();}else{W.acc+=Date.now()-W.runFrom;W.paused=true;W.last=null;}saveW();render();}
   else if(a==='wfinish')finishWalk();
@@ -1169,25 +1248,30 @@ document.addEventListener('submit',function(ev){
   var r=sheetSave(ev.target);if(r===null)return;
   if(r){var isNew=!sheetEntry;
     var before=isNew?summary(sheetPet,dkey(r.ts)):null;
-    if(isNew){r.pet=sheetPet;addEntry(r);}
+    var copies=[];
+    if(isNew){r.pet=sheetPet;addEntry(r);
+      (sheetPets||[]).forEach(function(pid){if(pid===sheetPet)return;var c=JSON.parse(JSON.stringify(r));delete c.id;c.pet=pid;copies.push(addEntry(c));});}
     else{Object.keys(r).forEach(function(k){sheetEntry[k]=r[k];});sheetEntry.mod=Date.now();save();}
     if(isNew){var de=dkey(r.ts);if(de!==ui.day&&ui.tab==='today')ui.day=de;}
   }
   closeSheet();render();
   if(r&&isNew){var won=de===today()?goalReached(r.pet,before):null;var saved=r;
-    if(won)celebrate(won);else toast(icon(saved)+' '+plain(describe(saved).t)+' saved','Undo',function(){delEntry(saved.id);render();});
+    if(won)celebrate(won);else toast(icon(saved)+' '+plain(describe(saved).t)+' saved'+(copies.length?' for '+(copies.length+1)+' pets':''),'Undo',function(){delEntry(saved.id);copies.forEach(function(c){delEntry(c.id);});render();});
     if(saved.type==='potty'&&saved.walkId)bump(main.querySelector('[data-act=wpoop][data-id="'+saved.pet+'"] .n'));}
 });
 $('#filein').addEventListener('change',function(){
   var file=this.files[0];this.value='';if(!file)return;
   var rd=new FileReader();rd.onload=function(){try{var d=JSON.parse(rd.result);if((d.app!=='walky'&&d.app!=='pawlog')||!d.data)throw 0;var r=mergeData(d.data);render();toast('Merged: '+r.add+' new, '+r.upd+' updated');}catch(e){toast('That file isn’t a Walky backup');}};rd.readAsText(file);
 });
+var awayAt=0;
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')awayAt=Date.now();else if(awayAt&&Date.now()-awayAt>36e5){awayAt=0;setTimeout(medsPrompt,300);}});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&W&&!W.paused&&!W.hidAt){W.hidAt=Date.now();saveW();}if(document.visibilityState==='visible'){if(W){closeGap();keepAwake();render();}if(ui.day!==today()&&ui.tab==='today'&&!$('#scrim').classList.contains('on')){/* new day */}}});
 
 if(W)resumeWalk();
 document.addEventListener('pointerdown',function(){if(W&&!W.paused&&!awakeOn())keepAwake();},true);
 if(!S.ui.pet&&S.pets[0])S.ui.pet=S.pets[0].id;
 render();
+setTimeout(medsPrompt,500);
 window.__pawOK=true;
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
